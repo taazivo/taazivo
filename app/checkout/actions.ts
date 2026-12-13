@@ -1,0 +1,38 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { storefrontAuth } from "@/lib/storefrontAuth";
+import { isCmsId } from "@/lib/cmsModel";
+import type { CartRequest, CheckoutQuote } from "@/lib/orderModel";
+
+function validCart(address: string, lines: CartRequest[]) {
+  return isCmsId(address) && Array.isArray(lines) && lines.length > 0 && lines.length <= 100 &&
+    lines.every((line) => line && isCmsId(line.variant_id) && Number.isSafeInteger(line.quantity) && line.quantity >= 1 && line.quantity <= 9999);
+}
+
+function checkoutError(error: { code?: string; message: string }) {
+  return ["22023","40001","42501"].includes(error.code ?? "") ? error.message : "Checkout is temporarily unavailable. Try again.";
+}
+
+export async function reviewCheckout(address: string, lines: CartRequest[]): Promise<{ quote?: CheckoutQuote; error?: string }> {
+  if (!validCart(address,lines)) return { error:"Select a delivery address and review your basket." };
+  const auth=await storefrontAuth();
+  if (!auth) return { error:"Checkout is temporarily unavailable." };
+  const result=await auth.rpc("taazivo_checkout_quote",{p_address:address,p_lines:lines});
+  if (result.error) return { error:checkoutError(result.error) };
+  return {quote:result.data as CheckoutQuote};
+}
+
+export async function submitOrder(address: string, lines: CartRequest[], slot: string, requestKey: string, expected: CheckoutQuote):
+Promise<{ id?: string; error?: string; changed?: boolean }> {
+  if (!validCart(address,lines) || !isCmsId(requestKey) || typeof slot !== "string" || !slot.trim() || slot.length>80
+    || !expected || JSON.stringify(expected).length>100_000) return { error:"Review delivery and basket details before placing the order." };
+  const auth=await storefrontAuth();
+  if (!auth) return { error:"Checkout is temporarily unavailable." };
+  const result=await auth.rpc("taazivo_place_order",{p_address:address,p_lines:lines,p_slot:slot,p_request:requestKey,p_expected:expected});
+  if (result.error) return { error:checkoutError(result.error), changed:result.error.code==="40001" };
+  if (!isCmsId(result.data)) return {error:"Could not confirm the order. Retry this checkout."};
+  revalidatePath("/account/orders");
+  revalidatePath("/admin","layout");
+  return {id:result.data};
+}

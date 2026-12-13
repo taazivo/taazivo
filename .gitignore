@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.env*
+!.env.example
+out/
+dist/
+
+# Local machine and TypeScript build cache
+.DS_Store
+*.tsbuildinfo

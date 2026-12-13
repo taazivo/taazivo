@@ -1,0 +1,8 @@
+.support-columns { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; align-items: start; }
+.support-links, .support-thread { list-style: none; padding: 0; display: grid; gap: .65rem; }
+.support-links li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #dde5d7; padding: .5rem 0; }
+.support-thread li { background: #f6f8f2; border: 1px solid #dce6d4; border-radius: .75rem; padding: .85rem; }
+.support-thread .is-internal { background: #fff7df; }
+.support-thread time { display: block; margin-top: .2rem; font-size: .82rem; }
+.support-thread p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+@media (max-width: 720px) { .support-columns { grid-template-columns: 1fr; } }

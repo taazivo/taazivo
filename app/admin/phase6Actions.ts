@@ -1,0 +1,104 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { readAdminAccess } from "@/lib/adminData";
+import { canEditWebsite, canManageFinance, canManageSupport, canModerateReviews, type AdminRole } from "@/lib/adminPermissions";
+import { field, type ActionState } from "@/lib/phase6";
+import { isStorefrontAsset } from "@/lib/storefrontMedia";
+import { parsePaise } from "@/lib/catalogCsv";
+import { isCmsId } from "@/lib/cmsModel";
+
+async function staff(allowed: (role: AdminRole) => boolean) {
+  const user = await readAdminAccess();
+  return user.state === "staff" && allowed(user.role) ? user.auth : null;
+}
+function failure(error: { code: string; message: string }, fallback: string): ActionState {
+  return { error: error.code === "22023" ? error.message : error.code === "23505" ? "This record or reference already exists." : fallback };
+}
+
+export async function recordPayment(order: string, kind: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canManageFinance);
+  const amount = parsePaise(field(form, "amount"));
+  if (!auth || !isCmsId(order) || !isCmsId(field(form, "request")) || !amount || (kind !== "failed" && !form.has("confirmed"))) {
+    return { error: "Verify the transaction and enter the amount before saving." };
+  }
+  const { error } = await auth.rpc("taazivo_record_payment", {
+    p_order: order, p_request: field(form, "request"), p_kind: kind, p_method: kind === "receipt" ? "upi" : field(form, "method"),
+    p_amount: amount, p_reference: field(form, "reference") || null, p_note: field(form, "note"),
+  });
+  if (error) return failure(error, "Payment record could not be saved.");
+  revalidatePath("/admin/payments");
+  return { message: "Payment record saved." };
+}
+
+export async function recordExpense(_: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canManageFinance);
+  const amount = parsePaise(field(form, "amount"));
+  if (!auth || !amount || !isCmsId(field(form, "request"))) return { error: "Check the date, category and amount." };
+  const { error } = await auth.rpc("taazivo_record_expense", {
+    p_request: field(form, "request"), p_date: field(form, "date"), p_category: field(form, "category"),
+    p_amount: amount, p_description: field(form, "description"), p_reference: field(form, "reference"),
+  });
+  if (error) return failure(error, "Could not record the expense.");
+  revalidatePath("/admin/reports");
+  return { message: "Expense recorded." };
+}
+
+export async function saveBlog(slug: string | null, _: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canEditWebsite);
+  if (!auth) return { error: "Blog access is required." };
+  const image = field(form, "image");
+  const uploadedImage = image.startsWith("/api/website-media/") && isCmsId(image.slice(19));
+  if (!isStorefrontAsset(image) && !uploadedImage) return { error: "Choose an image from the library." };
+  const publishTime = field(form, "publish_at");
+  const publishDate = publishTime ? new Date(publishTime + "+05:30") : null;
+  if (publishDate && !Number.isFinite(publishDate.getTime())) return { error: "Enter a valid publishing date and time." };
+  const split = (key: string) => [...new Set(field(form, key).split(",").map((value) => value.trim()).filter(Boolean))];
+  const types = form.getAll("block_type");
+  const blocks = form.getAll("block_text").map((value, index) => ({ type: types[index], text: String(value).trim() })).filter((block) => block.text);
+  if (!blocks.length) return { error: "Add at least one content block." };
+  const { data, error } = await auth.rpc("taazivo_save_blog", {
+    p_slug: slug,
+    p_post: {
+      slug: field(form, "slug"), title: field(form, "title"), category: field(form, "category"), image: field(form, "image"),
+      alt: field(form, "alt"), description: field(form, "description"), author: field(form, "author"), tags: split("tags"),
+      related: [...new Set(form.getAll("related").map(String))], seo_title: field(form, "seo_title"), seo_description: field(form, "seo_description"),
+      featured: form.has("featured"), status: field(form, "status"), publish_at: publishDate?.toISOString() ?? null, blocks,
+    },
+  });
+  if (error) return failure(error, "Could not save the post. Check the required fields and image path.");
+  revalidatePath("/blog");
+  revalidatePath("/admin/blog");
+  if (slug !== data) redirect(`/admin/blog/${data}`);
+  return { message: "Post saved." };
+}
+
+export async function moderateReview(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canModerateReviews);
+  if (!auth || !isCmsId(id)) return { error: "Review access is required." };
+  const { error } = await auth.rpc("taazivo_moderate_review", { p_id: id, p_status: field(form, "status"), p_response: field(form, "response") });
+  if (error) return failure(error, "Could not save moderation.");
+  revalidatePath("/admin/reviews");
+  return { message: "Review updated." };
+}
+
+export async function updateTicket(id: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canManageSupport);
+  if (!auth || !isCmsId(id)) return { error: "Support access is required." };
+  const { error } = await auth.rpc("taazivo_update_ticket", {
+    p_ticket: id, p_status: field(form, "status"), p_agent: field(form, "assignee") || null, p_resolution: field(form, "resolution"),
+  });
+  if (error) return failure(error, "Could not update the ticket.");
+  revalidatePath("/admin/support");
+  revalidatePath(`/account/support/${id}`);
+  return { message: "Ticket updated." };
+}
+
+export async function readNotification(form: FormData) {
+  const auth = await staff(() => true);
+  if (!auth) return;
+  const { error } = await auth.rpc("taazivo_read_notification", { p_key: field(form, "key") || null });
+  if (error) throw new Error("Could not mark notifications read.");
+  revalidatePath("/admin", "layout");
+}

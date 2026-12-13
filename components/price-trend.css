@@ -1,0 +1,4 @@
+.price-trend-chart, .price-sparkline { width: 100%; height: auto; display: block; overflow: visible; }
+.price-chart-label { font-size: 12px; fill: #26322b; }
+.price-chart-badge { font-size: 12px; font-weight: 800; }
+.price-chart-empty { display: grid; min-height: 100px; place-items: center; padding: .75em; color: #526650; text-align: center; }
