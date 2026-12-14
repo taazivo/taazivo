@@ -83,6 +83,31 @@ export async function moderateReview(id: string, _: ActionState, form: FormData)
   return { message: "Review updated." };
 }
 
+export async function addAdminReview(_: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await staff(canModerateReviews);
+  if (!auth) return { error: "Review access is required." };
+  const rating = Number(field(form, "rating"));
+  const body = field(form, "body");
+  const product = field(form, "product");
+  const response = field(form, "response");
+  if (!Number.isSafeInteger(rating) || rating < 1 || rating > 5 || body.length < 5 || body.length > 1400 || response.length > 1000) {
+    return { error: "Enter a rating (1-5) and review between 5 and 1,400 characters." };
+  }
+  const { error } = await auth.rpc("taazivo_add_admin_review", {
+    p_product: product || null,
+    p_rating: rating,
+    p_body: body,
+    p_response: response,
+    p_publish: form.has("publish"),
+  });
+  if (error) return failure(error, "Could not add review.");
+  revalidatePath("/admin/reviews");
+  revalidatePath("/");
+  revalidatePath("/farmers");
+  if (product) revalidatePath(`/products/${product}`);
+  return { message: form.has("publish") ? "Review added and published." : "Review added as pending." };
+}
+
 export async function updateTicket(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const auth = await staff(canManageSupport);
   if (!auth || !isCmsId(id)) return { error: "Support access is required." };

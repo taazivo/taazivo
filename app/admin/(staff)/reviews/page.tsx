@@ -4,7 +4,7 @@ import { canModerateReviews } from "@/lib/adminPermissions";
 import { indiaDateTime } from "@/lib/adminTime";
 import type { Review } from "@/lib/phase6";
 import { Phase6Form } from "@/components/Phase6Form";
-import { moderateReview } from "../../phase6Actions";
+import { addAdminReview, moderateReview } from "../../phase6Actions";
 
 type Moderation = Review & { product_slug: string | null; status: string; reports: { reason: string; created_at: string }[] };
 export const metadata = { title: "Moderate reviews" };
@@ -15,9 +15,27 @@ export default async function ReviewAdmin({ searchParams }: { searchParams: Prom
   let query = auth.from("taazivo_reviews").select(`id,rating,body,response,created_at,product_slug,status,reports:taazivo_review_reports${status === "reported" ? "!inner" : ""}(reason,created_at)`)
     .order("created_at", { ascending: false }).limit(150);
   if (["pending", "published", "hidden"].includes(status)) query = query.eq("status", status);
-  const result = await query.returns<Moderation[]>();
+  const [result, products] = await Promise.all([
+    query.returns<Moderation[]>(),
+    auth.from("products").select("slug,name").eq("is_demo", false).order("name").limit(200),
+  ]);
   return <>
-    <div className="admin-page-heading"><div><h1>Reviews</h1><p>Moderate verified purchases and respond to shoppers.</p></div></div>
+    <div className="admin-page-heading"><div><h1>Reviews</h1><p>Moderate verified purchases, add customer testimonials and respond to shoppers.</p></div></div>
+    <section className="admin-card" style={{ marginBottom: "1rem" }}>
+      <details>
+        <summary style={{ fontWeight: 700, cursor: "pointer" }}>Add customer review</summary>
+        <div style={{ marginTop: "0.85rem" }}><Phase6Form action={addAdminReview} label="Save review" className="phase-fields">
+          <label>Target<select name="product" defaultValue="">
+            <option value="">Overall store experience (Home &amp; Farmers pages)</option>
+            {(products.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+          </select></label>
+          <label>Rating<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}</select></label>
+          <label>Customer review<textarea name="body" minLength={5} maxLength={1400} required rows={3} placeholder="Write the customer’s review…" /></label>
+          <label>Public reply (optional)<textarea name="response" maxLength={1000} rows={2} /></label>
+          <label className="phase-check"><input type="checkbox" name="publish" defaultChecked />Publish immediately on the website</label>
+        </Phase6Form></div>
+      </details>
+    </section>
     <form className="admin-card phase-filter"><label>Show<select name="status" defaultValue={status}>
       <option value="pending">Pending</option><option value="reported">Reported</option><option value="published">Published</option>
       <option value="hidden">Hidden</option><option value="all">All reviews</option>
