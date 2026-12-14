@@ -1,21 +1,33 @@
 import Link from "next/link";
-import { listStaffOrders,readAgents,readZones,requireOrders,type OrderFilters } from "@/lib/orderData";
+import { isoDay,listStaffOrders,readAgents,readZones,requireOrders,type OrderFilters } from "@/lib/orderData";
+import { readScheduledOperations } from "@/lib/adminOperations";
+import { businessDay } from "@/lib/catalogAdmin";
 import { orderStatuses } from "@/lib/orderModel";
 import { OrderBulkForm } from "../../OrderForms";
 import { OrderTable } from "../../OrderTable";
+import { AdminMetrics } from "../../OperationSummary";
 
 export const metadata={title:"Orders"};
 export default async function OrdersPage({searchParams}:{searchParams:Promise<OrderFilters>}) {
   const {auth}=await requireOrders();
   const filters=await searchParams;
   const page=/^[1-9]\d{0,3}$/.test(filters.page??"")?Number(filters.page):1;
-  const [orderPage,zones,agents]=await Promise.all([listStaffOrders(auth,filters,{page}),readZones(auth),readAgents(auth)]);
+  const summaryDay=isoDay(filters.delivery)??businessDay(new Date(Date.now()+86_400_000));
+  const [orderPage,zones,agents,operations]=await Promise.all([
+    listStaffOrders(auth,filters,{page}),readZones(auth),readAgents(auth),readScheduledOperations(auth,summaryDay),
+  ]);
   const orders=orderPage.data??[];
   const url=(changes:OrderFilters)=>"/admin/orders?"+new URLSearchParams(Object.entries({...filters,...changes}).flatMap(([key,value])=>typeof value==="string"&&value?[[key,value]]:[]));
   return <>
     <div className="admin-page-heading"><div><h1>Orders</h1><p>Review customer orders, payments and delivery status.</p></div>
-      <Link className="admin-secondary" href="/admin/area-orders">Area-wise orders</Link></div>
-    <nav className="order-admin-tabs" aria-label="Order status">
+      <Link className="admin-primary" href={url({page:undefined}).replace("/admin/orders?","/admin/orders/export?")}>Export orders</Link></div>
+    <AdminMetrics metrics={[
+      {label:"Awaiting confirmation",value:operations?.awaitingConfirmation,description:summaryDay},
+      {label:"Confirmed",value:operations?.confirmed,description:summaryDay},
+      {label:"Ready to pack",value:operations?.readyToPack,description:summaryDay},
+      {label:"Dispatched",value:operations?.dispatched,description:summaryDay},
+    ]}/>
+    <nav className="order-admin-tabs admin-data-status" aria-label="Order status">
       {[["","All orders"],...Object.entries(orderStatuses)].map(([key,label])=><Link key={key} href={url({status:key,page:undefined})} aria-current={(filters.status??"")===key?"page":undefined}>{label}</Link>)}
     </nav>
     <form className="admin-card catalog-admin-toolbar order-no-print">

@@ -29,6 +29,7 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
   const [screen, setScreen] = useState(1440);
   const router = useRouter();
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const hasSavedDraft = version > 0 && version !== liveVersion;
   const shared = page.key === "navigation" || page.key === "footer";
   const footer = page.key === "footer";
   const policy = ["faqs", "delivery", "returns", "privacy", "terms"].includes(page.key);
@@ -87,17 +88,26 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
       <b>{dirty ? "Unsaved edits" : !version ? "Storefront default" : version === liveVersion ? "Published" : "Draft saved"}</b>
       <div className="cms-controls">
         <button className="admin-secondary" type="button" disabled={pending || !dirty} onClick={() => change("save")}>Save draft</button>
-        <button className="admin-secondary" type="button" disabled={pending || (Boolean(version) && dirty)} onClick={() => setPreview(!preview)}>{preview ? "Close preview" : version ? "Preview draft" : "Preview storefront"}</button>
+        <button className="admin-secondary" type="button" disabled={pending || dirty} onClick={() => setPreview(!preview)}>{preview ? "Close preview" : hasSavedDraft ? "Compare draft" : "Preview storefront"}</button>
         <button className="admin-primary" type="button" disabled={pending || !version || dirty || version === liveVersion} onClick={() => change("publish")}>Publish</button>
       </div>
       {result.error && <p role="alert" className="cms-error">{result.error}</p>}
       {result.message && <p role="status">{result.message}</p>}
     </section>
-    {preview && <section className="admin-card cms-preview">
-      <h2>{version ? "Storefront draft preview" : "Current storefront"}</h2>
+    {preview && !dirty && <section className="admin-card cms-preview">
+      <h2>{hasSavedDraft ? "Compare before publishing" : "Current storefront"}</h2>
       <div className="cms-controls">{screens.map(([name, width]) => <button className="admin-secondary" type="button" key={width} aria-pressed={width === screen} onClick={() => setScreen(width)}>{name}</button>)}</div>
-      <div className="cms-viewport"><iframe width={screen} height={750} title={`${page.title} draft preview`}
-        src={version ? `${page.path}?cms-preview=${encodeURIComponent(page.key)}&v=${version}` : page.path} /></div>
+      <div className={hasSavedDraft ? "cms-compare-grid" : undefined}>
+        <div>
+          {hasSavedDraft && <h3>Current published version</h3>}
+          <div className="cms-viewport"><iframe width={screen} height={600} title={`${page.title} current storefront`} src={page.path} /></div>
+        </div>
+        {hasSavedDraft && <div>
+          <h3>Saved draft</h3>
+          <div className="cms-viewport"><iframe width={screen} height={600} title={`${page.title} draft preview`}
+            src={`${page.path}?cms-preview=${encodeURIComponent(page.key)}&v=${version}`} /></div>
+        </div>}
+      </div>
     </section>}
     <div className="cms-editor-grid">
       <div className="cms-editor-fields">

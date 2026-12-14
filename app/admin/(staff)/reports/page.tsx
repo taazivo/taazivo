@@ -6,6 +6,8 @@ import { readReportDates } from "@/lib/reportDates";
 import { Phase6Form } from "@/components/Phase6Form";
 import { recordExpense } from "../../phase6Actions";
 import { ReportTable, type ReportColumn, type ReportRow } from "../../ReportTable";
+import { AdminMetrics } from "../../OperationSummary";
+import { asRupees } from "@/lib/phase6";
 
 const text = (key: string, label: string): ReportColumn => ({ key, label });
 const money = (key: string, label: string): ReportColumn => ({ key, label, money: true });
@@ -45,7 +47,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     ["Estimated operating profit", gross === null ? null : gross - amount("operating_expenses") - amount("wastage_allocated")],
   ].map(([metric, total]) => ({ metric, total })) as ReportRow[];
   return <>
-    <div className="admin-page-heading"><div><h1>Reports</h1><p>Review Taazivo’s performance by date, area and product.</p></div><Link className="admin-link-button" href="/admin/orders">Orders and exports</Link></div>
+    <div className="admin-page-heading"><div><h1>Business analytics</h1><p>Review Taazivo’s performance by date, area and product.</p></div><Link className="admin-link-button" href="/admin/orders">Orders and exports</Link></div>
     <form className="admin-card phase-filter">
       <label>From<input type="date" name="from" defaultValue={from} required /></label>
       <label>To<input type="date" name="to" defaultValue={to} required /></label>
@@ -57,6 +59,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       {operations?.data && <ReportTable title="Orders and customers by area" filename="taazivo-area-customers.csv"
         columns={[text("area", "Area"), text("orders", "Orders"), text("customers", "Unique customers"), text("delivered", "Delivered"), text("cancelled", "Cancelled")]} rows={operations.data} />}
       {data && <>
+        <AdminMetrics metrics={[
+          { label: "Delivered sales", value: asRupees(amount("delivered_sales")) },
+          { label: "Net receipts", value: asRupees(amount("receipts") - amount("refunds")) },
+          { label: "Procurement cost", value: asRupees(amount("procurement")) },
+          { label: "Estimated gross profit", value: gross === null ? null : asRupees(gross) },
+        ]} />
         <ReportTable title="Financial summary" columns={[text("metric", "Metric"), money("total", "Amount")]} rows={summary} filename="taazivo-financial-summary.csv" />
         <p>Sales use delivered order totals. Estimates use current variant costs and recorded operating expenses. {amount("uncosted_packs") > 0 && `${amount("uncosted_packs")} delivered packs need a cost before profit can be estimated.`}</p>
         {reports.map(({ key, title, columns }) => <ReportTable key={key} title={title} columns={columns} rows={data[key] as ReportRow[]} filename={`taazivo-${key}.csv`} />)}

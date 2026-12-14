@@ -9,6 +9,7 @@ import { money } from "@/lib/storefrontCatalog";
 import { DeliveryStopCard } from "@/app/delivery/DeliveryStopCard";
 import { AgentForm } from "../../FulfillmentForms";
 import { PrintSheet } from "../../OrderForms";
+import { AdminMetrics } from "../../OperationSummary";
 import "../../../delivery/delivery.css";
 
 export const metadata={title:"Dispatch"};
@@ -22,12 +23,18 @@ export default async function DispatchPage({searchParams}:{searchParams:Promise<
   const rows=selected?work.data.filter((stop)=>stop.agent_id===selected):work.data;
   const print=query.print==="manifest";
   return <>
-    <div className="admin-page-heading"><div><h1>{print?"Delivery manifest":"Dispatch"}</h1>
+    <div className="admin-page-heading"><div><h1>{print?"Delivery manifest":"Dispatch & delivery tracker"}</h1>
       <p>{day} · Review packed orders, route stops and COD status.</p></div>
       <div className="catalog-admin-toolbar order-no-print">{print?<PrintSheet label="Print delivery manifest"/>:
         <><Link className="admin-secondary" href={`?day=${day}${selected?`&agent=${selected}`:""}&print=manifest`}>Daily manifest</Link>
         <Link className="admin-secondary" href={`/delivery?day=${day}`}>Mobile delivery view</Link></>}</div></div>
-    {!print&&<form className="admin-card catalog-admin-toolbar order-no-print">
+    {!print&&<AdminMetrics metrics={[
+      {label:"Ready to dispatch",value:rows.filter(({status})=>status==="packed"||status==="ready_for_dispatch").length},
+      {label:"Out for delivery",value:rows.filter(({status})=>status==="out_for_delivery").length},
+      {label:"Delivered",value:rows.filter(({status})=>status==="delivered").length},
+      {label:"Needs attention",value:rows.filter(({last_event})=>last_event==="failed"||last_event==="customer_unavailable").length},
+    ]}/>}
+    {!print&&<form className="admin-card catalog-admin-toolbar order-no-print admin-data-status">
       <label>Delivery date<input name="day" type="date" defaultValue={day} required/></label>
       <label>Agent<select name="agent" defaultValue={selected??""}><option value="">All agents and unassigned</option>
         {roster.data.map(({id,name})=><option key={id} value={id}>{name}</option>)}</select></label>

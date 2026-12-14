@@ -6,6 +6,8 @@ import { addressText,orderStatuses,type OrderStatus } from "@/lib/orderModel";
 import { indiaDateTime } from "@/lib/adminTime";
 import { money } from "@/lib/storefrontCatalog";
 import { OrderUpdate,PrintSheet } from "../../../OrderForms";
+import { OrderProgress } from "@/components/OrderProgress";
+import "../../../../checkout/ordering.css";
 
 export default async function StaffOrderPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{print?:string}>}) {
   const {auth}=await requireOrders();
@@ -29,6 +31,10 @@ export default async function StaffOrderPage({params,searchParams}:{params:Promi
       <div className="catalog-admin-toolbar order-no-print">{mode?<PrintSheet label={packing?"Print packing slip":"Print invoice"}/>:
         <><Link className="admin-secondary" href="?print=invoice">Invoice</Link><Link className="admin-secondary" href="?print=packing">Packing slip</Link></>}</div>
     </div>
+    {!mode&&<section className="admin-card admin-order-progress">
+      <h2>Order progress</h2>
+      <OrderProgress status={order.status}/>
+    </section>}
     <div className="admin-overview-grid">
       <section className="admin-card"><h2>Delivery details</h2><p>{order.delivery_date} · {order.delivery_slot}</p>
         <p>{zone?.name??"—"} · {agents.data.find(({id:agent})=>agent===order.ops?.agent_id)?.name??"Unassigned"}</p>

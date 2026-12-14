@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, BookOpen, ChartNoAxesCombined, CircleDollarSign, Headset, Star, Boxes, CalendarDays, ChevronDown, FilePenLine, Images, LayoutDashboard, LayoutGrid, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, Tags, History, MapPin, Truck, ShoppingBasket, Map, PackageCheck, ClipboardList, Warehouse, X } from "lucide-react";
+import { Bell, BookOpen, ChartNoAxesCombined, CircleDollarSign, Headset, Star, Boxes, CalendarDays, ChevronDown, FilePenLine, Images, LayoutDashboard, LayoutGrid, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, Tags, History, MapPin, Truck, ShoppingBasket, Map, PackageCheck, ClipboardList, UsersRound, Warehouse, X } from "lucide-react";
 import { SiteLogo } from "@/components/SiteLogo";
 import { adminRoles, canEditWebsite, canManageSettings, canManageOrders, canManageProcurement, canPackOrders, canReadCatalog, canManageFinance, canManageSupport, canModerateReviews, type AdminRole } from "@/lib/adminPermissions";
 import type { Notice } from "@/lib/phase6";
@@ -38,18 +38,21 @@ export function AdminFrame({ children, email, role, notices }: {
   }, [mobileOpen]);
   const routes = [
     ...(canEditWebsite(role) ? [
-      { href: "/admin/website", title: "Pages & content", group: "Website management", Icon: FilePenLine },
-      { href: "/admin/blog", title: "Blog", group: "Website management", Icon: BookOpen },
-      { href: "/admin/website/media", title: "Media library", group: "Website management", Icon: Images },
+      { href: "/admin/website", title: "Website CMS", group: "Online store", Icon: FilePenLine },
+      { href: "/admin/blog", title: "Blog", group: "Online store", Icon: BookOpen },
+      { href: "/admin/website/media", title: "Media library", group: "Online store", Icon: Images },
     ] : []),
     { href: "/admin", title: "Overview", group: "Business & operations", Icon: LayoutDashboard },
     ...(canManageSettings(role) ? [{ href: "/admin/settings", title: "Business settings", group: "Business & operations", Icon: Settings2 }] : []),
     ...(canManageOrders(role) ? [
       { href: "/admin/orders", title: "Orders", group: "Business & operations", Icon: ShoppingBasket },
-      { href: "/admin/area-orders", title: "Area-wise orders", group: "Business & operations", Icon: Map },
-      { href: "/admin/delivery-zones", title: "Delivery zones", group: "Business & operations", Icon: MapPin },
-      { href: "/admin/delivery-batches", title: "Delivery batches", group: "Business & operations", Icon: Truck },
+      { href: "/admin/customers", title: "Customers", group: "Business & operations", Icon: UsersRound },
+      { href: "/admin/fulfillment", title: "Daily operations", group: "Fulfillment", Icon: ClipboardList },
+      { href: "/admin/area-orders", title: "Area-wise orders", group: "Fulfillment", Icon: Map },
+      { href: "/admin/delivery-zones", title: "Delivery zones", group: "Fulfillment", Icon: MapPin },
+      { href: "/admin/delivery-batches", title: "Delivery batches", group: "Fulfillment", Icon: Truck },
     ] : []),
+    ...(canManageSettings(role) ? [{ href: "/admin/area-demand", title: "Area demand", group: "Fulfillment", Icon: MapPin }] : []),
     ...(canManageFinance(role) ? [{ href: "/admin/payments", title: "Payments", group: "Business & operations", Icon: CircleDollarSign }] : []),
     ...(canManageOrders(role) ? [{ href: "/admin/reports", title: "Reports", group: "Business & operations", Icon: ChartNoAxesCombined }] : []),
     ...(canManageSupport(role) ? [{ href: "/admin/support", title: "Customer support", group: "Customer service", Icon: Headset }] : []),
@@ -69,7 +72,7 @@ export function AdminFrame({ children, email, role, notices }: {
     ...(canPackOrders(role) ? [{ href: "/admin/packing", title: "Packing", group: "Fulfillment", Icon: PackageCheck }] : []),
     ...(canManageOrders(role) ? [{ href: "/admin/dispatch", title: "Dispatch", group: "Fulfillment", Icon: Truck }] : []),
   ];
-  const groups = ["Website management", "Business & operations", "Product & pricing", "Fulfillment", "Customer service"];
+  const groups = ["Business & operations", "Product & pricing", "Fulfillment", "Customer service", "Online store"];
   const unread = notices.filter((notice) => notice.unread);
   const visibleResults = routes.filter((route) => `${route.title} ${route.group}`.toLowerCase().includes(query.trim().toLowerCase()));
   const active = routes.find((route) => route.href === path) ?? routes.find((route) => route.href !== "/admin" && path.startsWith(route.href + "/"));
@@ -85,10 +88,10 @@ export function AdminFrame({ children, email, role, notices }: {
           if (!links.length) return null;
           return <div className="admin-nav-group" key={group}>
             <h2>{group}</h2>
-            {links.length ? links.map(({ href, title, Icon }) => <Link key={href} href={href} aria-label={title}
+            {links.map(({ href, title, Icon }) => <Link key={href} href={href} aria-label={title} title={title}
               aria-current={active?.href === href ? "page" : undefined} onClick={() => setMobileOpen(false)}>
               <Icon aria-hidden="true" /><span>{title}</span>
-            </Link>) : <p className="admin-nav-empty">No workspaces available</p>}
+            </Link>)}
           </div>;
         })}
       </nav>
@@ -109,8 +112,9 @@ export function AdminFrame({ children, email, role, notices }: {
         </nav>
         <div className="admin-toolbar-actions" inert={mobileOpen}>
           <button type="button" className="admin-search-trigger" aria-label="Search workspaces" onClick={() => { setQuery(""); search.current?.showModal(); }}>
-            <Search aria-hidden="true" /><span>Search workspaces</span>
+            <Search aria-hidden="true" /><span>Search workspaces…</span>
           </button>
+          <Link className="admin-toolbar-store admin-secondary" href="/">View store <span aria-hidden="true">↗</span></Link>
           <details className="admin-dropdown" name="admin-toolbar-panel">
             <summary className="admin-icon-button phase-bell" aria-label={`Notifications, ${unread.length} unread`}>
               <Bell aria-hidden="true" />{unread.length > 0 && <span aria-hidden="true">{unread.length}</span>}

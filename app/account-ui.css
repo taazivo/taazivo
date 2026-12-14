@@ -254,7 +254,6 @@
 .storefront-area-chips button { flex: 1 1 auto; padding: 5px 11px; min-height: 35px; border: 1px solid #96b88a; border-radius: 40px; background: #f9fbf1a1; font-size: 14px; }
 .storefront-area-chips button:is(:hover, [aria-pressed="true"]) { color: #164a0f; background: #d7ebc0; border-color: #5a8a49; }
 .storefront-delivery .storefront-waitlist { margin: -1px 0 5px; text-align: center; color: #464a3f; }
-.storefront-delivery-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .storefront-delivery .storefront-form > :is(.delivery-result, .site-dialog-error) { margin: 0; }
 .storefront-delivery .delivery-result p { margin: 3px 0 0; }
 
@@ -366,9 +365,6 @@
   .storefront-account-link { min-height: 51px; padding: 7px 8px; gap: 5px; }
   .storefront-account-link svg { width: 20px; height: 20px; }
   .storefront-account-link svg:last-child { width: 14px; height: 14px; }
-  .storefront-delivery-actions { gap: 8px; }
-  .storefront-delivery-actions .storefront-button { padding-inline: 6px; gap: 4px; font-size: 14px; }
-  .storefront-delivery-actions .storefront-button svg { width: 18px; height: 18px; }
   .profile-section-heading, .profile-section-top { gap: 8px; }
   .profile-icon { width: 40px; }
   .profile-action-grid { gap: 7px; }

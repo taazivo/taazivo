@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { ChevronDown, LocateFixed, MapPin, Search, Truck } from "lucide-react";
+import { ChevronDown, MapPin, Search, Truck } from "lucide-react";
 import Link from "next/link";
 import { StorefrontDialog } from "@/components/StorefrontParts";
 import { validPin } from "@/lib/orderModel";
@@ -24,7 +24,6 @@ export function StorefrontLocation({ onClose }: { onClose: () => void }) {
   const [result, setResult] = useState<DeliveryResult | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [locating, setLocating] = useState(false);
 
   useEffect(() => {
     try {
@@ -74,39 +73,10 @@ export function StorefrontLocation({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function useCurrentLocation() {
-    setError("");
-    setResult(null);
-    if (!navigator.geolocation) {
-      setError("Location is unavailable in this browser. Enter your PIN code to continue.");
-      return;
-    }
-    setLocating(true);
-    try {
-      const { coords } = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000, maximumAge: 60_000 });
-      });
-      const response = await fetch("/api/delivery/location", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ latitude: coords.latitude, longitude: coords.longitude }),
-      });
-      if (!response.ok) throw new Error("PIN lookup failed");
-      const match = await response.json();
-      if (typeof match.pin !== "string" || !validPin(match.pin)) throw new Error("PIN lookup failed");
-      updatePin(match.pin);
-      setLocality(typeof match.locality === "string" ? match.locality.slice(0, 100) : "");
-    } catch {
-      setError("We couldn’t find your PIN code automatically. Enter it to check delivery.");
-    } finally {
-      setLocating(false);
-    }
-  }
-
   const currentCoverage = coverage?.pin === pin ? coverage : null;
   const localities = currentCoverage?.localities ?? result?.localities ?? [];
-  const busy = pending || locating;
   const waitlist = `/contact?topic=delivery-waitlist${validPin(pin) ? `&pin=${pin}` : ""}#contact-form`;
-  return <StorefrontDialog title="Check delivery availability" subtitle="Enter your PIN code and choose your delivery area."
+  return <StorefrontDialog title="Check delivery availability" subtitle="Enter your PIN code and add your locality if needed."
     onClose={onClose} className="storefront-auth-dialog storefront-delivery" art={
       <div className="storefront-dialog-art storefront-map-art" aria-hidden="true">
         <span className="storefront-map-paper" />
@@ -120,21 +90,21 @@ export function StorefrontLocation({ onClose }: { onClose: () => void }) {
       <label className="storefront-field">Delivery PIN code
         <span className="storefront-field-control"><MapPin aria-hidden="true" />
           <input inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" title="Enter a 6-digit PIN code that starts with 1–9"
-            maxLength={6} required disabled={busy} placeholder="Enter your 6-digit PIN code" value={pin}
+            maxLength={6} required disabled={pending} placeholder="Enter your 6-digit PIN code" value={pin}
             onChange={(event) => updatePin(event.target.value.replace(/\D/g, ""))} />
         </span>
       </label>
       <label className="storefront-field">Select area / locality
         <span className="storefront-field-control"><Search aria-hidden="true" />
-          <input value={locality} list={localities.length ? listId : undefined} autoComplete="address-level3" maxLength={100} disabled={busy}
+          <input value={locality} list={localities.length ? listId : undefined} autoComplete="address-level3" maxLength={100} disabled={pending}
             placeholder="Search or select your area" onChange={(event) => updateLocality(event.target.value)} />
-          <ChevronDown aria-hidden="true" className="storefront-field-end" />
+          {localities.length > 0 && <ChevronDown aria-hidden="true" className="storefront-field-end" />}
         </span>
       </label>
       <datalist id={listId}>{localities.map((area) => <option key={area} value={area} />)}</datalist>
       {(currentCoverage?.available || result?.available || localities.length > 0) && <div className="storefront-coverage">
         <div><MapPin aria-hidden="true" />{localities.length ? <span>Available areas for <strong>{pin}</strong></span> : <span>Delivery coverage for <strong>{pin}</strong></span>}</div>
-        {localities.length > 0 && <div className="storefront-area-chips">{localities.map((area) => <button type="button" key={area} disabled={busy}
+        {localities.length > 0 && <div className="storefront-area-chips">{localities.map((area) => <button type="button" key={area} disabled={pending}
           aria-pressed={locality.toLowerCase() === area.toLowerCase()} onClick={() => updateLocality(area)}>{area}</button>)}</div>}
         {!localities.length && <div className="storefront-coverage-note">{currentCoverage?.needsLocality ? "Enter your locality to confirm coverage." : "Enter your locality or check availability for this PIN."}</div>}
       </div>}
@@ -148,11 +118,7 @@ export function StorefrontLocation({ onClose }: { onClose: () => void }) {
         </div>
       </div>}
       <p className="storefront-waitlist">Can’t find your area? <Link href={waitlist} onClick={onClose}>Join waitlist</Link>.</p>
-      <div className="storefront-delivery-actions">
-        <button className="storefront-button storefront-outline" type="button" disabled={busy} onClick={useCurrentLocation}>
-          <LocateFixed aria-hidden="true" />{locating ? "Finding location…" : "Use current location"}</button>
-        <button className="storefront-button storefront-solid" disabled={busy} type="submit">{pending ? "Checking…" : "Check availability"}</button>
-      </div>
+      <button className="storefront-button storefront-solid" disabled={pending || !validPin(pin)} type="submit">{pending ? "Checking…" : "Check availability"}</button>
     </form>
   </StorefrontDialog>;
 }

@@ -18,3 +18,42 @@
 .order-status-list a { display: block; color: inherit; }
 @media(max-width:700px) { .order-checkout-grid { grid-template-columns: minmax(0,1fr); } }
 @media(max-width:400px) { .order-field-grid { grid-template-columns: minmax(0,1fr); } }
+
+.order-tracking-date {
+  margin-block: 10px 16px;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: #e6f0e5;
+  color: #173d2b;
+}
+.order-tracking-steps {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 6px;
+}
+.order-tracking-steps > li {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  color: #536059;
+}
+.order-tracking-marker {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid #92a898;
+}
+.order-tracking-marker svg { width: 13px; height: 13px; }
+.order-tracking-steps > li[data-complete="true"], .order-tracking-steps > li[aria-current="step"] { color: #173d2b; }
+.order-tracking-steps > li[aria-current="step"] { background: #e6f0e5; font-weight: 750; }
+.order-tracking-steps > li[data-complete="true"] .order-tracking-marker,
+.order-tracking-steps > li[aria-current="step"] .order-tracking-marker { background: #236638; color: white; border-color: #236638; }
+.order-tracking-cancelled { color: #96302c; }

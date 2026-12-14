@@ -1,4 +1,5 @@
 import { Phase6Form } from "@/components/Phase6Form";
+import { OrderProgress } from "@/components/OrderProgress";
 import { submitReview } from "@/app/phase6Actions";
 import Link from "next/link";
 import { notFound,redirect } from "next/navigation";
@@ -23,9 +24,11 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
     <Link href="/account/orders" className="profile-back">My orders</Link>
     <h1>{(await searchParams).placed==="1"?"Order placed":order.order_number}</h1>
     <div className="order-checkout-grid">
-      <section className="profile-card"><h2>{order.order_number}</h2>
-        <p>{orderStatuses[order.status]}</p><p><strong>{deliveryDate(order.delivery_date)}</strong><br/>{order.delivery_slot}</p>
+      <section className="profile-card"><h2>{orderStatuses[order.status] === "New Orders" ? "Order placed" : orderStatuses[order.status]}</h2>
+        <p className="order-tracking-date"><strong>{deliveryDate(order.delivery_date)}</strong><br/>{order.delivery_slot}</p>
+        <OrderProgress status={order.status} />
         <p>{order.address_snapshot.full_name}<br/>{addressText(order.address_snapshot)}</p>
+        <p><Link className="profile-back" href={`/account/support?order=${id}`}>Get help with this order</Link></p>
       </section>
       <section className="profile-card order-price-summary"><h2>Order total</h2>
         <ul>{order.items?.map((item)=><li key={item.variant_id}><span>{item.product_name} ({item.pack_label}) × {item.quantity}</span><b>₹{money(item.price_paise*item.quantity/100)}</b></li>)}</ul>
@@ -36,7 +39,6 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
         <p>{order.settled_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}</p>
       </section>
     </div>
-    <p><Link className="profile-back" href={`/account/support?order=${id}`}>Get help with this order</Link></p>
     {["delivered", "replacement_requested"].includes(order.status) && <section className="profile-card">
       <h2>Write a verified review</h2>
       <Phase6Form className="phase-fields" action={submitReview.bind(null, id)} label="Submit review">
