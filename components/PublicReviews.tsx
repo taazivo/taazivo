@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { ResponsiveCarousel } from "./ResponsiveCarousel";
-import { Phase6Form } from "./Phase6Form";
-import { reportReview } from "@/app/phase6Actions";
 import type { ReviewSummary } from "@/lib/phase6";
 
 export function PublicReviews({ product, variant = "home" }: { product?: string; variant?: "home" | "farm" | "product" }) {
@@ -37,11 +35,6 @@ export function PublicReviews({ product, variant = "home" }: { product?: string;
           </span>
         </p>
         {review.response && <p><strong>Taazivo replied</strong><br />{review.response}</p>}
-        <details><summary>Report review</summary>
-          <Phase6Form action={reportReview.bind(null, review.id)} className="phase-fields" label="Send report">
-            <label>Reason<textarea name="reason" required minLength={5} maxLength={500} rows={2} /></label>
-          </Phase6Form>
-        </details>
       </article>)}
     </ResponsiveCarousel>
   </>;
