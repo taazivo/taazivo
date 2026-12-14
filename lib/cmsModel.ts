@@ -83,6 +83,19 @@ export function cmsImageRef(value: string): CmsImageRef | undefined {
 export const isCmsId = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 export const cmsPage = (key: string) => cmsDocuments.find((page) => page.key === key);
 
+function editorSegment(key: string) {
+  return key.replace(/^category:/, "category-");
+}
+
+export function cmsEditorPath(key: string) {
+  return `/admin/website/${editorSegment(key)}`;
+}
+
+export function cmsEditorPage(segment: string) {
+  return cmsDocuments.find(({ key }) =>
+    segment === editorSegment(key) || segment === key || segment === encodeURIComponent(key));
+}
+
 export function safeCmsLink(input: string) {
   if (!input || /[\\\u0000-\u0020\u007f]/.test(input)) return "";
   if ((input.startsWith("/") && !input.startsWith("//")) || input.startsWith("#")) return input;

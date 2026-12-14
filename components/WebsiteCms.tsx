@@ -1,40 +1,57 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
-import { cmsImageUrl, cmsPages, type CmsImageRef, type LiveCms, type CmsDocument } from "@/lib/cmsModel";
+import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { cmsImageUrl, cmsPage, cmsPages, type CmsImageRef, type LiveCms, type CmsDocument } from "@/lib/cmsModel";
 
 const CmsContext = createContext<LiveCms>({ documents: {}, media: {} });
 
-export function WebsiteCmsProvider({ published, children }: { published: LiveCms; children: ReactNode }) {
+type Draft = { key: string; document: CmsDocument; media: Record<string, string> };
+type Preview = { path: string; message: string; draft?: Draft } | null;
+
+function CmsPreviewRequest({ setPreview }: { setPreview: (preview: Preview) => void }) {
   const pathname = usePathname();
-  const [preview, setPreview] = useState<{ key: string; document: CmsDocument; media: Record<string, string>; path: string } | null>(null);
-  const [previewState, setPreviewState] = useState("");
+  const params = useSearchParams();
+  const key = params.get("cms-preview");
+  const version = params.get("v");
   useEffect(() => {
-    const key = new URLSearchParams(window.location.search).get("cms-preview");
-    if (!key) return;
+    if (!key || cmsPage(key)?.path !== pathname) {
+      setPreview(null);
+      return;
+    }
     const controller = new AbortController();
-    setPreviewState("Loading draft preview…");
-    fetch(`/api/website-preview?key=${encodeURIComponent(key)}`, { cache: "no-store", signal: controller.signal })
-      .then((response) => {
+    const query = new URLSearchParams({ key });
+    if (version !== null) query.set("v", version);
+    setPreview({ path: pathname, message: "Loading draft preview…" });
+    fetch(`/api/website-preview?${query}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 409) {
+          if (!controller.signal.aborted) setPreview({ path: pathname, message: "A newer draft is available. Reopen the preview from Website CMS." });
+          return;
+        }
         if (!response.ok) throw new Error("Draft unavailable");
-        return response.json();
-      }).then((draft) => {
-        setPreview({ ...draft, path: pathname });
-        setPreviewState("Draft preview");
+        const draft: Draft = await response.json();
+        if (!controller.signal.aborted) setPreview({ path: pathname, message: "Draft preview", draft });
       }).catch(() => {
-        if (!controller.signal.aborted) setPreviewState("Draft preview unavailable");
+        if (!controller.signal.aborted) setPreview({ path: pathname, message: "Draft preview unavailable. Open it from Website CMS while signed in." });
       });
     return () => controller.abort();
-  }, [pathname]);
+  }, [key, pathname, setPreview, version]);
+  return null;
+}
 
+export function WebsiteCmsProvider({ published, children }: { published: LiveCms; children: ReactNode }) {
+  const pathname = usePathname();
+  const [preview, setPreview] = useState<Preview>(null);
   const current = preview?.path === pathname ? preview : null;
-  const cms = current ? {
-    documents: { ...published.documents, [current.key]: current.document },
-    media: { ...published.media, ...current.media },
+  const draft = current?.draft;
+  const cms = draft ? {
+    documents: { ...published.documents, [draft.key]: draft.document },
+    media: { ...published.media, ...draft.media },
   } : published;
   return <CmsContext.Provider value={cms}>
-    {previewState && (current || (!preview && previewState !== "Draft preview")) && <p className="cms-preview-status" role="status">{previewState}</p>}
+    <Suspense fallback={null}><CmsPreviewRequest setPreview={setPreview} /></Suspense>
+    {current && <p className="cms-preview-status" role="status">{current.message}</p>}
     {children}
   </CmsContext.Provider>;
 }

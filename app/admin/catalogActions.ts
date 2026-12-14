@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { catalogActionAccess } from "@/lib/catalogAdmin";
 import { parseCatalogCsv, parsePaise } from "@/lib/catalogCsv";
 import { isCmsId, safeCmsLink } from "@/lib/cmsModel";
 import type { PriceEntry } from "@/lib/catalogAdmin";
+import { catalogImageBucket, catalogImageBytes, catalogImageLimit, catalogImagePath, catalogImageTypes } from "@/lib/catalogImages";
+import { optimizeCmsImage } from "@/lib/cmsImages";
 
-type State = { error?: string; success?: string; version?: number };
+type State = { error?: string; success?: string; version?: number; imageUrls?: string[] };
 
 function errorMessage(error: { code?: string; message: string }): string {
   if (error.code === "23505") return "That slug or SKU is already in use.";
@@ -24,8 +27,12 @@ function validName(name: string, slug: string) {
   return name.length > 0 && name.length <= 120 && slug.length <= 80 && slugPattern.test(slug);
 }
 function validImage(path: string) {
-  return !path || /^\/images\/[\w./-]+$/.test(path) && !path.split("/").includes("..")
-    || safeCmsLink(path).startsWith("https://");
+  return path.length <= 1000 && (!path || /^\/images\/[\w./-]+$/.test(path) && !path.split("/").includes("..")
+    || safeCmsLink(path).startsWith("https://"));
+}
+
+function imagePaths(text: string) {
+  return [...new Set(text.split(/\r?\n/).map((path) => path.trim()).filter(Boolean))];
 }
 function refreshCatalog() {
   revalidatePath("/admin", "layout");
@@ -53,6 +60,10 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
   const auth = await catalogActionAccess();
   if (!auth) return { error: "Catalog access required." };
   const kind = value(form, "kind");
+  const stored: string[] = [];
+  let saved = false;
+  let imageUrls: string[] | undefined;
+  const storage = auth.storage.from(catalogImageBucket);
   try {
     let entries: Record<string, unknown>[];
     if (kind === "availability") {
@@ -77,7 +88,10 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
           || !["true", "false"].includes(row.seasonal ?? "false") || !["true", "false"].includes(row.featured ?? "false")
           || (row.popular_rank && !/^\d{1,6}$/.test(row.popular_rank))) throw new Error(`Check product and category details on row ${index + 2}.`);
         const previous = existing.get(row.slug);
-        return { ...previous, ...row, category_id, is_active: row.active === "true",
+        const { images: imageColumn, ...metadata } = row;
+        const images = imagePaths(imageColumn ?? "");
+        if (images.length > catalogImageLimit || !images.every(validImage)) throw new Error(`Check image paths on row ${index + 2}.`);
+        return { ...previous, ...metadata, ...(images.length ? { images } : {}), category_id, is_active: row.active === "true",
           is_seasonal: row.seasonal === undefined ? previous?.is_seasonal ?? false : row.seasonal === "true",
           featured: row.featured === undefined ? previous?.featured ?? false : row.featured === "true",
           popular_rank: row.popular_rank || previous?.popular_rank || 99, by_slug: true };
@@ -87,8 +101,15 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
         "popular_rank", "seo_title", "meta_description"]);
       if (!validName(product.name, product.slug) || !isCmsId(product.category_id) || (product.id && !isCmsId(product.id))
         || !/^\d{1,6}$/.test(product.popular_rank)) return { error: "Check the product name, slug, category and display rank." };
-      const images = [...new Set(value(form, "images").split(/\r?\n/).map((path) => path.trim()).filter(Boolean))];
-      if (images.length > 12 || !images.every(validImage)) return { error: "Enter up to 12 valid image paths or HTTPS URLs." };
+      const images = imagePaths(value(form, "images"));
+      const photos = form.getAll("photos").filter((file): file is File => file instanceof File && file.size > 0);
+      if (images.length + photos.length > catalogImageLimit || !images.every(validImage)) {
+        return { error: "Use up to 12 photos and valid /images/ paths or HTTPS URLs." };
+      }
+      if (photos.some(({ type }) => !catalogImageTypes.includes(type)) ||
+          photos.reduce((bytes, file) => bytes + file.size, 0) > catalogImageBytes) {
+        return { error: "Choose JPG, PNG or WebP photos totalling up to 6 MB." };
+      }
       const variants = form.getAll("pack").map((key) => {
         const get = (field: string) => value(form, `pack.${key}.${field}`);
         const id = get("id"), sku = get("sku"), label = get("label"), unit = get("unit"), stock = get("stock"), cost = get("cost");
@@ -106,16 +127,29 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
       }).filter(Boolean);
       const additional_categories = form.getAll("additional_categories");
       if (variants.length > 40 || !additional_categories.every(isCmsId)) return { error: "Check the pack list and additional categories." };
-      entries = [{ ...product, variants, images, additional_categories, featured: on(form, "featured"),
+      for (const photo of photos) {
+        const optimized = await optimizeCmsImage(await photo.arrayBuffer(), photo.type).catch(() => null);
+        if (!optimized) return { error: `Could not open ${photo.name}. Choose a valid JPG, PNG or WebP photo.` };
+        const name = `${randomUUID()}.webp`;
+        stored.push(name);
+        const upload = await storage.upload(name, optimized.data, { contentType: "image/webp", upsert: false });
+        if (upload.error) return { error: "Could not upload the product photos. Try again." };
+      }
+      const uploadedImages = stored.map(catalogImagePath);
+      imageUrls = on(form, "use_upload_as_cover") ? [...uploadedImages, ...images] : [...images, ...uploadedImages];
+      entries = [{ ...product, variants, images: imageUrls, additional_categories, featured: on(form, "featured"),
         is_active: on(form, "is_active"), is_seasonal: on(form, "is_seasonal") }];
     }
     if (!entries.length || entries.length > 250) return { error: "Submit between 1 and 250 products at a time." };
     const result = await auth.rpc("taazivo_save_products", { entries });
     if (result.error) return { error: errorMessage(result.error) };
+    saved = true;
     refreshCatalog();
-    return { success: `Saved ${result.data} ${result.data === 1 ? "product" : "products"}.` };
+    return { success: `Saved ${result.data} ${result.data === 1 ? "product" : "products"}.`, imageUrls };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "The product data could not be read." };
+  } finally {
+    if (!saved && stored.length) await storage.remove(stored).catch(() => {});
   }
 }
 

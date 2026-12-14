@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { storefrontDefaults } from "@/lib/storefrontCms";
-import { cmsDocuments, cmsImageUrl } from "@/lib/cmsModel";
+import { cmsDocuments, cmsEditorPath, cmsImageUrl } from "@/lib/cmsModel";
 import { requireCmsEditor } from "@/lib/cmsData";
 import { storefrontMedia } from "@/lib/storefrontMedia";
 import { AdminMetrics } from "../../OperationSummary";
+import { StorefrontPreview } from "../../StorefrontPreview";
 
 export const metadata = { title: "Website CMS" };
 
@@ -29,8 +30,7 @@ export default async function WebsitePage() {
     <div className="admin-dashboard-delivery">
       <section className="admin-card">
         <h2>Your storefront</h2>
-        <iframe className="admin-store-preview" src="/" loading="lazy" title="Live Taazivo storefront" />
-        <Link className="admin-text-link" href="/" target="_blank" rel="noopener">Open live storefront</Link>
+        <StorefrontPreview src="/" title="Live Taazivo storefront" device="Desktop" />
       </section>
       <section className="admin-card">
         <h2>Website management</h2>
@@ -52,7 +52,7 @@ export default async function WebsitePage() {
         const defaults = storefrontDefaults(key);
         const image = defaults.hero.desktop ?? defaults.logo;
         const status = draft && draft.version !== published?.version ? "Unpublished draft" : published ? "Published" : "Storefront default";
-        return <Link className="admin-card cms-document-tile" key={key} href={`/admin/website/${encodeURIComponent(key)}`}>
+        return <Link className="admin-card cms-document-tile" key={key} href={cmsEditorPath(key)}>
           <h2>{title}</h2>{image && <img className="cms-document-thumb" src={cmsImageUrl(image)} alt="" loading="lazy" />}<p>{key === "navigation" || key === "footer" ? "Sitewide" : path}</p><span>{status}</span>
         </Link>;
       })}</div>}

@@ -11,9 +11,9 @@ import {
 } from "@/lib/cmsModel";
 
 import { storefrontMedia } from "@/lib/storefrontMedia";
+import { StorefrontPreview, storefrontPreviewDevices, type StorefrontPreviewDevice } from "./StorefrontPreview";
 
 export type CmsRevision = { id: string; version: number; event: string; created_at: string };
-const screens = [["Desktop", 1440], ["Tablet", 768], ["Mobile", 390]] as const;
 const fixedSlots = new Set(["dock-location", "dock-search", "dock-account", "delivery-area", "next-day", "cutoff"]);
 const linkDefaults = { label: "", href: "" };
 const formatDate = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -26,7 +26,7 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ error?: string; message?: string }>({});
   const [preview, setPreview] = useState(false);
-  const [screen, setScreen] = useState(1440);
+  const [device, setDevice] = useState<StorefrontPreviewDevice>("Desktop");
   const router = useRouter();
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const hasSavedDraft = version > 0 && version !== liveVersion;
@@ -88,7 +88,8 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
       <b>{dirty ? "Unsaved edits" : !version ? "Storefront default" : version === liveVersion ? "Published" : "Draft saved"}</b>
       <div className="cms-controls">
         <button className="admin-secondary" type="button" disabled={pending || !dirty} onClick={() => change("save")}>Save draft</button>
-        <button className="admin-secondary" type="button" disabled={pending || dirty} onClick={() => setPreview(!preview)}>{preview ? "Close preview" : hasSavedDraft ? "Compare draft" : "Preview storefront"}</button>
+        <button className="admin-secondary" type="button" disabled={pending || dirty} aria-expanded={preview && !dirty}
+          onClick={() => setPreview(!preview)}>{preview && !dirty ? "Close preview" : hasSavedDraft ? "Compare draft" : "Preview storefront"}</button>
         <button className="admin-primary" type="button" disabled={pending || !version || dirty || version === liveVersion} onClick={() => change("publish")}>Publish</button>
       </div>
       {result.error && <p role="alert" className="cms-error">{result.error}</p>}
@@ -96,17 +97,12 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
     </section>
     {preview && !dirty && <section className="admin-card cms-preview">
       <h2>{hasSavedDraft ? "Compare before publishing" : "Current storefront"}</h2>
-      <div className="cms-controls">{screens.map(([name, width]) => <button className="admin-secondary" type="button" key={width} aria-pressed={width === screen} onClick={() => setScreen(width)}>{name}</button>)}</div>
+      <div className="cms-controls" role="group" aria-label="Preview device">{storefrontPreviewDevices.map((name) =>
+        <button className="admin-secondary" type="button" key={name} aria-pressed={name === device} onClick={() => setDevice(name)}>{name}</button>)}</div>
       <div className={hasSavedDraft ? "cms-compare-grid" : undefined}>
-        <div>
-          {hasSavedDraft && <h3>Current published version</h3>}
-          <div className="cms-viewport"><iframe width={screen} height={600} title={`${page.title} current storefront`} src={page.path} /></div>
-        </div>
-        {hasSavedDraft && <div>
-          <h3>Saved draft</h3>
-          <div className="cms-viewport"><iframe width={screen} height={600} title={`${page.title} draft preview`}
-            src={`${page.path}?cms-preview=${encodeURIComponent(page.key)}&v=${version}`} /></div>
-        </div>}
+        <StorefrontPreview title="Current published version" src={page.path} device={device} />
+        {hasSavedDraft && <StorefrontPreview title="Saved draft" device={device}
+          src={`${page.path}?cms-preview=${encodeURIComponent(page.key)}&v=${version}`} />}
       </div>
     </section>}
     <div className="cms-editor-grid">

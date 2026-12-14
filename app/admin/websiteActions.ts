@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { cmsActionAccess, cmsBucket, cmsCacheTag, cmsMediaColumns } from "@/lib/cmsData";
-import { cmsCollections, cmsPage, isCmsId, type CmsMedia } from "@/lib/cmsModel";
+import { cmsCollections, cmsEditorPath, cmsPage, isCmsId, type CmsMedia } from "@/lib/cmsModel";
 import { storefrontOverrides } from "@/lib/storefrontCms";
 import { optimizeCmsImage } from "@/lib/cmsImages";
 
@@ -26,7 +26,7 @@ export async function changeWebsite(key: string, version: number, action: "save"
     return { error: action === "publish" ? "Could not publish. Check for missing or archived media, then try again." : "Could not save this draft. Try again." };
   }
   revalidatePath("/admin/website");
-  revalidatePath(`/admin/website/${key}`);
+  revalidatePath(cmsEditorPath(key));
   if (action === "publish") revalidateTag(cmsCacheTag);
   return { version: Number(data), message: action === "publish" ? "Published on the storefront."
     : action === "restore" ? "Revision restored as a draft." : "Draft saved." };

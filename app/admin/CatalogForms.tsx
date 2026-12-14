@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { downloadCatalogCsv } from "@/lib/catalogCsv";
+import { catalogImageBytes, catalogImageLimit, catalogImageTypes } from "@/lib/catalogImages";
 import { storefrontMedia } from "@/lib/storefrontMedia";
 import { saveCategory, saveProducts } from "./catalogActions";
 import type { AdminCategory, AdminPack, AdminProduct } from "@/lib/catalogAdmin";
@@ -52,15 +53,66 @@ export function CategoryForm({ category, categories }: { category?: AdminCategor
   </form>;
 }
 
+function orderedImages(product?: AdminProduct) {
+  return [...(product?.product_images ?? [])]
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order)
+    .map((image) => image.image_url);
+}
+
+function SelectedPhoto({ file }: { file: File }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url ? <img src={url} alt="" /> : null;
+}
+
 export function ProductForm({ product, categories, costs }: {
   product?: AdminProduct; categories: AdminCategory[]; costs: Record<string, number>;
 }) {
-  const [state, action, pending] = useActionState(saveProducts, {});
+  const [state, setState] = useState<Awaited<ReturnType<typeof saveProducts>>>({});
+  const [pending, startSaving] = useTransition();
   const router = useRouter();
-  useEffect(() => { if (state.success && !product) router.push("/admin/products"); }, [state.success, product, router]);
   const [newPacks, setNewPacks] = useState<number[]>(product ? [] : [1]);
-  const images = [...(product?.product_images ?? [])].sort((a,b) => Number(b.is_primary) - Number(a.is_primary) || a.sort_order - b.sort_order);
-  return <form className="admin-form catalog-admin-form" action={action}>
+  const [imageUrls, setImageUrls] = useState(() => orderedImages(product).join("\n"));
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoError, setPhotoError] = useState("");
+
+  function photoValidation(files: File[]) {
+    const links = new Set(imageUrls.split(/\r?\n/).map((url) => url.trim()).filter(Boolean));
+    if (links.size + files.length > catalogImageLimit) return "Use up to 12 photos per product.";
+    if (files.some((file) => !catalogImageTypes.includes(file.type) || !file.size) ||
+        files.reduce((size, file) => size + file.size, 0) > catalogImageBytes) {
+      return "Choose JPG, PNG or WebP photos totalling up to 6 MB.";
+    }
+    return "";
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const error = photoValidation(photos);
+    setPhotoError(error);
+    if (error || pending) return;
+    const form = new FormData(event.currentTarget);
+    photos.forEach((file) => form.append("photos", file));
+    startSaving(async () => {
+      try {
+        const result = await saveProducts({}, form);
+        setState(result);
+        if (!result.success) return;
+        if (result.imageUrls) setImageUrls(result.imageUrls.join("\n"));
+        setPhotos([]);
+        if (!product) router.push("/admin/products");
+        else router.refresh();
+      } catch {
+        setState({ error: "Could not save the product. Check your connection and try again." });
+      }
+    });
+  }
+
+  return <form className="admin-form catalog-admin-form" onSubmit={submit}>
     <input name="id" type="hidden" value={product?.id ?? ""} />
     <section className="admin-card catalog-admin-fields">
       <h2 className="catalog-admin-wide">Product details</h2>
@@ -79,8 +131,35 @@ export function ProductForm({ product, categories, costs }: {
         {categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
       </select></label>
       <label className="catalog-admin-wide">Description<textarea name="description" defaultValue={product?.description ?? ""} maxLength={3000} rows={3} /></label>
-      <label className="catalog-admin-wide">Product image URLs, one per line<textarea name="images" rows={4} maxLength={12000}
-        defaultValue={images.map((image) => image.image_url).join("\n")} /><small>Use existing /images/ paths or HTTPS image URLs. The first image is used on product cards.</small></label>
+      <div className="catalog-admin-wide catalog-photo-controls">
+        <label>Upload product photos<input type="file" accept={catalogImageTypes.join(",")} multiple disabled={pending}
+          onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            if (!files.length) return;
+            const next = [...photos, ...files];
+            const error = photoValidation(next);
+            setPhotoError(error);
+            if (!error) setPhotos(next);
+          }} /></label>
+        <small>JPG, PNG or WebP. Up to 12 images per product and 6 MB of new photos per save. The first image appears on product cards.</small>
+        {photoError && <p className="admin-error" role="alert">{photoError}</p>}
+        {photos.length > 0 && <>
+          <ul className="catalog-photo-grid">{photos.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}>
+            <SelectedPhoto file={file} />
+            <span>{file.name}</span>
+            <div className="cms-controls">
+              {index > 0 && <button type="button" className="admin-secondary" disabled={pending}
+                onClick={() => setPhotos([file, ...photos.filter((_, i) => i !== index)])}>Move first</button>}
+              <button type="button" className="admin-secondary" disabled={pending}
+                onClick={() => { setPhotos(photos.filter((_, i) => i !== index)); setPhotoError(""); }}>Remove</button>
+            </div>
+          </li>)}</ul>
+          <Check name="use_upload_as_cover" label="Use the first new photo as the cover" />
+        </>}
+        <label>Product image URLs, one per line<textarea name="images" rows={4} maxLength={12000} value={imageUrls}
+          onChange={(event) => setImageUrls(event.target.value)} /><small>Use existing /images/ paths or HTTPS image URLs.</small></label>
+      </div>
       <Field name="seo_title" label="SEO title" initial={product?.seo_title} />
       <Field name="meta_description" label="Meta description" initial={product?.meta_description} maxLength={500} />
       <Check name="is_active" label="Active in storefront" checked={product?.is_active} />
@@ -125,11 +204,11 @@ export function ProductsTable({ products, categories }: { products: AdminProduct
   const query = search.trim().toLowerCase();
   const visible = products.filter((product) => [product.name, product.slug, product.hindi_name, product.aliases,
     ...product.product_variants.map(({ sku }) => sku)].some((field) => field?.toLowerCase().includes(query)));
-  const headers = ["slug","name","category","active","subcategory","description","display_name","hindi_name","aliases","seasonal","featured","popular_rank","seo_title","meta_description"];
+  const headers = ["slug","name","category","active","subcategory","description","display_name","hindi_name","aliases","seasonal","featured","popular_rank","seo_title","meta_description","images"];
   const exportRows = () => downloadCatalogCsv("taazivo-products.csv", [headers, ...visible.map((product) => [
     product.slug, product.name, categoryMap.get(product.category_id)?.slug, String(product.is_active),
     product.subcategory, product.description, product.display_name, product.hindi_name, product.aliases,
-    String(Boolean(product.is_seasonal)), String(product.featured), product.popular_rank ?? 99, product.seo_title, product.meta_description,
+    String(Boolean(product.is_seasonal)), String(product.featured), product.popular_rank ?? 99, product.seo_title, product.meta_description, orderedImages(product).join("\n"),
   ])]);
   return <>
     <form className="admin-card catalog-admin-form" action={action}>
@@ -163,7 +242,7 @@ function ProductCsv() {
   return <form className="admin-card catalog-admin-form" action={action}>
     <input type="hidden" name="kind" value="csv" />
     <h2>Import or bulk edit products</h2>
-    <p>Export the current catalog to use as a template. Rows match the product slug. Use the category slug in the category column.</p>
+    <p>Export the current catalog to use as a template. Use product and category slugs. The optional images column accepts one path or HTTPS URL per line. Leave it blank to keep existing photos.</p>
     <div className="catalog-admin-toolbar">
       <label>Product CSV<input name="csv" type="file" accept=".csv,text/csv" required /></label>
       <button className="admin-primary" disabled={pending}>Import products</button>

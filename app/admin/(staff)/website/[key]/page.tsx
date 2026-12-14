@@ -1,15 +1,18 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { readCmsDraft, readCmsMedia, requireCmsEditor } from "@/lib/cmsData";
 import { storefrontEditorDocument } from "@/lib/storefrontCms";
-import { cmsPage } from "@/lib/cmsModel";
+import { cmsEditorPage, cmsEditorPath } from "@/lib/cmsModel";
 import { WebsiteEditor, type CmsRevision } from "../../../WebsiteEditor";
 
 export default async function WebsiteEditorPage({ params }: { params: Promise<{ key: string }> }) {
-  const { key } = await params;
-  const page = cmsPage(key);
+  const { key: segment } = await params;
+  const page = cmsEditorPage(segment);
   if (!page) notFound();
   const { auth } = await requireCmsEditor();
+  const { key } = page;
+  const canonical = cmsEditorPath(key);
+  if (!canonical.endsWith(`/${segment}`)) redirect(canonical);
   const [draft, live, media, revisions] = await Promise.all([
     readCmsDraft(auth, key),
     auth.from("taazivo_cms_live").select("version,content").eq("key", key).maybeSingle(),
