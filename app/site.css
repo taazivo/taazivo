@@ -295,3 +295,5 @@ html { scroll-padding-top: clamp(70px, 6vw, 98px); }
 .cms-information-page > p { max-width: 65ch; white-space: pre-wrap; margin-bottom: 14px; }
 .cms-information-page > a { color: #216b18; font-weight: 700; }
 @media (min-width: 761px) { .cms-section.cms-banner:has(img), .cms-section.cms-information:has(img) { grid-template-columns: 1fr 1fr; } }
+
+[data-cms-highlight] { outline: 3px solid #64a842; outline-offset: -3px; }

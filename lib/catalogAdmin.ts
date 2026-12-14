@@ -17,7 +17,8 @@ export type AdminProduct = {
   id: string; slug: string; name: string; display_name: string | null; hindi_name: string | null; aliases: string;
   category_id: string; subcategory: string | null; description: string | null; is_seasonal: boolean;
   is_active: boolean; featured: boolean; popular_rank: number | null; seo_title: string | null; meta_description: string | null;
-  product_variants: AdminPack[]; product_images: { image_url: string; sort_order: number; is_primary: boolean }[];
+  updated_at?: string;
+  product_variants: AdminPack[]; product_images: { image_url: string; sort_order: number; is_primary: boolean; alt_text?: string | null }[];
   taazivo_product_categories: { category_id: string }[];
 };
 export type AdminPrice = {
@@ -48,7 +49,7 @@ export async function catalogActionAccess() {
 export async function readAdminCatalog(auth: CatalogAuth) {
   const [categories, products, costs] = await Promise.all([
     auth.from("categories").select("*").eq("is_demo", false).order("sort_order").order("name").returns<AdminCategory[]>(),
-    auth.from("products").select("*,product_variants(id,sku,label,unit,quantity,is_active,stock,minimum_order,maximum_order),product_images(image_url,sort_order,is_primary),taazivo_product_categories(category_id)")
+    auth.from("products").select("*,product_variants(id,sku,label,unit,quantity,is_active,stock,minimum_order,maximum_order),product_images(image_url,sort_order,is_primary,alt_text),taazivo_product_categories(category_id)")
       .eq("is_demo", false).eq("product_variants.is_demo", false).order("name").returns<AdminProduct[]>(),
     auth.from("taazivo_variant_costs").select("variant_id,cost_paise").returns<{ variant_id: string; cost_paise: number }[]>(),
   ]);

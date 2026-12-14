@@ -4,11 +4,13 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { downloadCatalogCsv, parseCatalogCsv, parsePaise } from "@/lib/catalogCsv";
 import { money } from "@/lib/storefrontCatalog";
+import { AdminMetrics } from "./OperationSummary";
+import { useAdminUnsavedChanges } from "./useAdminUnsavedChanges";
 import { changeDailyPricing } from "./catalogActions";
 import type { PriceDraft } from "@/lib/catalogAdmin";
 
 export type PricingRow = {
-  id: string; sku: string; name: string; label: string; image?: string; available: boolean;
+  id: string; sku: string; name: string; label: string; image?: string; category: string; available: boolean;
   previous?: number; current?: number; cost?: number; updated?: string; published: boolean;
 };
 const rupees = (paise?: number) => paise == null ? "—" : `₹${money(paise / 100)}`;
@@ -16,19 +18,33 @@ const rupees = (paise?: number) => paise == null ? "—" : `₹${money(paise / 1
 export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[]; date: string; today: string; draft: PriceDraft }) {
   const [edited, setEdited] = useState<Record<string, string | undefined>>(() => Object.fromEntries(draft.entries.map((item) => [item.variant_id, String(item.price_paise / 100)])));
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulk, setBulk] = useState("");
   const [notice, setNotice] = useState<{ error?: string; success?: string }>({});
   const [pending, start] = useTransition();
   const [version, setVersion] = useState(draft.version);
   const [saved, setSaved] = useState(JSON.stringify(edited));
-  const [showPreview, setShowPreview] = useState(false);
+  const preview = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const changes = useMemo(() => rows.filter((row) => edited[row.id]), [rows, edited]);
-  const visible = rows.filter((row) => [row.name, row.sku, row.label].some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
+  const visible = rows.filter((row) => (!category || row.category === category) &&
+    (!status || (status === "due" ? row.available && !row.published : status === "changed" ? Boolean(edited[row.id]) : !row.available)) &&
+    [row.name, row.sku, row.label].some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
+  const categories = [...new Set(rows.map(({ category }) => category))].filter(Boolean);
+  const pageSize = 12;
+  const lastPage = Math.max(1, Math.ceil(visible.length / pageSize));
+  const selectedPage = Math.min(page, lastPage);
+  const shown = visible.slice((selectedPage - 1) * pageSize, selectedPage * pageSize);
+  const editedPrices = changes.map((row) => ({ ...row, next: parsePaise(edited[row.id]?.trim() ?? "") }));
+  const belowCost = editedPrices.filter((row) => row.next != null && row.cost != null && row.next < row.cost).length;
   const dirty = JSON.stringify(edited) !== saved;
   const time = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" });
+
+  useAdminUnsavedChanges(dirty);
 
   function applyBulk() {
     const paise = parsePaise(bulk.trim());
@@ -61,33 +77,47 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
         setNotice(result);
         if (result.version == null) return;
         setVersion(result.version);
-        if (publish) { setEdited({}); setSaved("{}"); setShowPreview(false); }
+        if (publish) { setEdited({}); setSaved("{}"); preview.current?.close(); }
         else setSaved(JSON.stringify(edited));
         router.refresh();
       } catch { setNotice({ error: "The pricing request failed. Reload before retrying." }); }
     });
   }
-  return <section className="admin-card catalog-admin-form">
-    <div className="catalog-admin-toolbar">
-      <label>Search packs<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      <button type="button" className="admin-secondary" disabled={pending} onClick={() => {
-        const source = selected.size ? rows.filter((row) => selected.has(row.id)) : rows;
-        setEdited((old) => ({ ...old, ...Object.fromEntries(source.flatMap((row) => row.previous == null ? [] : [[row.id, String(row.previous / 100)]])) }));
-      }}>Copy yesterday’s prices</button>
+  return <>
+    <AdminMetrics metrics={[
+      { label: "Packs due", value: rows.filter((row) => row.available && !row.published).length, description: date },
+      { label: "Draft changes", value: changes.length, description: dirty ? "Unsaved changes" : "Saved draft" },
+      { label: "Price drops", value: editedPrices.filter((row) => row.next != null && row.previous != null && row.next < row.previous).length, description: "Against previous prices" },
+      { label: "Below cost", value: belowCost, description: "Draft prices to review" },
+    ]} />
+    <section className="admin-card catalog-admin-form admin-table-panel admin-pricing-workspace">
+    <div className="catalog-admin-toolbar admin-table-toolbar">
+      <label><span className="admin-visually-hidden">Search packs</span><input type="search" placeholder="Search product or SKU…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
+      <label><span className="admin-visually-hidden">Category</span><select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
+        <option value="">All categories</option>{categories.map((entry) => <option key={entry}>{entry}</option>)}
+      </select></label>
+      <label><span className="admin-visually-hidden">Price status</span><select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+        <option value="">All statuses</option><option value="due">Due only</option><option value="changed">Draft changes</option><option value="unavailable">Unavailable</option>
+      </select></label>
       <button type="button" className="admin-secondary" onClick={() => downloadCatalogCsv(`taazivo-prices-${date}.csv`, [
         ["sku","price_rupees","product","pack","previous_rupees","cost_rupees","available"],
         ...visible.map((row) => [row.sku, edited[row.id] ?? (row.current == null ? "" : row.current / 100),
           row.name,row.label,row.previous == null ? null : row.previous / 100,row.cost == null ? null : row.cost / 100,String(row.available)]),
-      ])}>Export pricing CSV</button>
-      <label>Import prices<input ref={fileRef} disabled={pending} type="file" accept=".csv,text/csv" onChange={(event) => void importPrices(event.target.files?.[0])}/></label>
+      ])}>Export CSV</button>
     </div>
-    <div className="catalog-admin-toolbar">
+    {selected.size > 0 && <div className="catalog-admin-toolbar admin-table-toolbar">
       <label>Bulk price for selected packs (₹)<input inputMode="decimal" value={bulk} onChange={(event) => setBulk(event.target.value)} /></label>
-      <button type="button" className="admin-secondary" disabled={!selected.size || pending} onClick={applyBulk}>Apply to {selected.size} selected</button>
-    </div>
+      <button type="button" className="admin-secondary" disabled={pending} onClick={applyBulk}>Apply to {selected.size} selected</button>
+    </div>}
     <div className="catalog-admin-scroll"><table className="catalog-admin-table catalog-pricing-table">
-      <thead><tr><th>Select</th><th>Product / pack</th><th>Yesterday</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th><th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
-      <tbody>{visible.map((row) => {
+      <thead><tr><th><input type="checkbox" aria-label="Select packs on this page"
+        checked={shown.length > 0 && shown.every(({ id }) => selected.has(id))}
+        onChange={(event) => {
+          const next = new Set(selected);
+          shown.forEach(({ id }) => { if (event.target.checked) next.add(id); else next.delete(id); });
+          setSelected(next);
+        }} /></th><th>Product / pack</th><th>Yesterday</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th><th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
+      <tbody>{shown.map((row) => {
         const price = edited[row.id] ? parsePaise(edited[row.id]!) ?? undefined : row.current;
         const difference = price != null && row.previous != null ? price - row.previous : null;
         const percent = difference != null && row.previous ? difference / row.previous * 100 : null;
@@ -106,23 +136,51 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
           <td className={difference == null || difference === 0 ? "" : difference < 0 ? "pricing-drop" : "pricing-rise"}>
             {difference == null ? "—" : `${difference > 0 ? "+" : difference < 0 ? "−" : ""}${rupees(Math.abs(difference))}`}
             {percent != null && <small>{percent.toFixed(1)}%</small>}</td>
-          <td>{margin == null ? "—" : `${margin.toFixed(1)}%`}</td><td>{row.available ? "Available" : "Unavailable"}</td>
+          <td>{margin == null ? "—" : `${margin.toFixed(1)}%`}{price != null && row.cost != null && <small>{rupees(price - row.cost)} / pack</small>}</td>
+          <td><span className="admin-status-pill" data-active={row.available}>{row.available ? row.published ? "Priced" : "Due" : "Unavailable"}</span></td>
           <td>{row.updated ? time.format(new Date(row.updated)) : "—"}</td>
         </tr>;
       })}</tbody>
     </table></div>
-    {!visible.length && <p>No selling packs match this search.</p>}
-    <div className="catalog-admin-toolbar">
-      <button type="button" className="admin-secondary" onClick={() => setShowPreview(!showPreview)} disabled={!changes.length}>{showPreview ? "Hide preview" : "Preview changes"}</button>
-      <button type="button" className="admin-secondary" onClick={() => submit(false)} disabled={pending || !dirty}>Save draft</button>
-      <button type="button" className="admin-primary" disabled={pending || dirty || !changes.length} onClick={() => {
-        if (window.confirm(date === today ? "Publish the saved prices to the storefront?" : `Schedule the saved prices from midnight IST on ${date}?`)) submit(true);
-      }}>{date === today ? "Publish today’s prices" : "Schedule saved prices"}</button>
+    {!visible.length && <p className="admin-table-empty">No selling packs match your filters.</p>}
+    <div className="admin-table-footer">
+      <span>{visible.length ? (selectedPage - 1) * pageSize + 1 : 0}–{Math.min(selectedPage * pageSize, visible.length)} of {visible.length} packs</span>
+      <div className="cms-controls">
+        <button className="admin-secondary" type="button" disabled={selectedPage === 1} onClick={() => setPage(selectedPage - 1)}>Previous</button>
+        <span>{selectedPage} / {lastPage}</span>
+        <button className="admin-secondary" type="button" disabled={selectedPage >= lastPage} onClick={() => setPage(selectedPage + 1)}>Next</button>
+      </div>
     </div>
-    {showPreview && <div className="catalog-price-preview"><h3>Price preview for {date}</h3>
-      <ul>{changes.map((row) => <li key={row.id}>{row.name} ({row.label}) {rupees(row.current)} → {rupees(parsePaise(edited[row.id]!) ?? undefined)}</li>)}</ul>
-    </div>}
+    </section>
+    <div className="catalog-admin-toolbar admin-data-status">
+      <button type="button" className="admin-secondary" disabled={pending} onClick={() => {
+        const source = selected.size ? rows.filter((row) => selected.has(row.id)) : rows;
+        setEdited((old) => ({ ...old, ...Object.fromEntries(source.flatMap((row) => row.previous == null ? [] : [[row.id, String(row.previous / 100)]])) }));
+      }}>Copy previous prices</button>
+      <input ref={fileRef} className="admin-visually-hidden" aria-label="Import pricing CSV" disabled={pending} type="file" accept=".csv,text/csv" onChange={(event) => void importPrices(event.target.files?.[0])} />
+      <button type="button" className="admin-secondary" disabled={pending} onClick={() => fileRef.current?.click()}>Import CSV</button>
+      <button type="button" className="admin-secondary" onClick={() => submit(false)} disabled={pending || !dirty}>Save draft</button>
+      <button type="button" className="admin-primary" disabled={pending || !changes.length} onClick={() => preview.current?.showModal()}>Review prices</button>
+    </div>
+    <dialog ref={preview} className="admin-media-dialog" aria-label="Review price publication">
+      <div className="admin-media-heading"><h2>Review price publication</h2><button className="admin-secondary" type="button" onClick={() => preview.current?.close()}>Close</button></div>
+      <p>Effective date {date} IST.</p>
+      <div className="catalog-admin-scroll admin-data-status"><table className="catalog-admin-table">
+        <thead><tr><th>Product / pack</th><th>Previous</th><th>New price</th><th>Gross profit / pack</th></tr></thead>
+        <tbody>{editedPrices.map((row) => <tr key={row.id}><td>{row.name} · {row.label}</td><td>{rupees(row.previous)}</td>
+          <td>{rupees(row.next ?? undefined)}</td><td>{row.next == null || row.cost == null ? "—" : rupees(row.next - row.cost)}</td></tr>)}</tbody>
+      </table></div>
+      {belowCost > 0 && <p className="admin-error">{belowCost} pack prices are below recorded cost.</p>}
+      {dirty && <p>Save the draft before publishing.</p>}
+      {notice.error && <p className="admin-error" role="alert">{notice.error}</p>}
+      <div className="admin-media-footer">
+        <button className="admin-secondary" type="button" onClick={() => preview.current?.close()}>Back to pricing</button>
+        <button type="button" className="admin-primary" disabled={pending || dirty || !changes.length} onClick={() => submit(true)}>
+          {date === today ? "Publish today’s prices" : "Schedule saved prices"}
+        </button>
+      </div>
+    </dialog>
     {notice.error && <p className="admin-error" role="alert">{notice.error}</p>}
     {notice.success && <p className="admin-success" role="status">{notice.success}</p>}
-  </section>;
+  </>;
 }

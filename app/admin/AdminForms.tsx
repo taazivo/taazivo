@@ -1,15 +1,26 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
+import { submitAccount, type AccountResult } from "@/app/auth/actions";
 import { saveOrderCutoff, signInAdmin, signOutAdmin } from "./actions";
 
 export function AdminLoginForm() {
   const [state, action, pending] = useActionState(signInAdmin, {});
+  const [recover, setRecover] = useState(false);
+  const [reset, resetAction, resetPending] = useActionState(async (_: AccountResult, form: FormData) => submitAccount("forgot", form), {});
+  if (recover) return <form className="admin-form" action={resetAction}>
+    <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+    {reset.error && <p role="alert" className="admin-error">{reset.error}</p>}
+    {reset.message && <p role="status">{reset.message}</p>}
+    <button className="admin-primary" disabled={resetPending}>{resetPending ? "Sending…" : "Send reset link"}</button>
+    <button type="button" className="admin-secondary" onClick={() => setRecover(false)}>Back to sign-in</button>
+  </form>;
   return <form className="admin-form" action={action}>
-    <label>Work email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+    <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
     <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+    <button type="button" className="admin-text-link admin-staff-recovery" onClick={() => setRecover(true)}>Forgot password?</button>
     {state.error && <p className="admin-error" role="alert">{state.error}</p>}
-    <button className="admin-primary" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+    <button className="admin-primary" disabled={pending}>{pending ? "Signing in…" : "Sign in securely"}</button>
   </form>;
 }
 

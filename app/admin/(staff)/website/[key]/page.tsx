@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { readCmsDraft, readCmsMedia, requireCmsEditor } from "@/lib/cmsData";
 import { storefrontEditorDocument } from "@/lib/storefrontCms";
@@ -22,8 +21,7 @@ export default async function WebsiteEditorPage({ params }: { params: Promise<{ 
   ]);
 
   return <>
-    <Link className="cms-back" href="/admin/website">← Website CMS</Link>
-    <div className="admin-page-heading"><div><h1>{page.title}</h1><p>Current storefront content is filled in automatically. Save your edits as a draft before publishing.</p></div></div>
+    <div className="admin-page-heading"><div><h1>Visual editor · {page.title}</h1><p>Edit draft content and preview the storefront before publishing.</p></div></div>
     {draft.error || live.error || media.error || revisions.error ? <section className="admin-card" role="alert">The CMS editor could not load. Check that the website CMS migration is installed.</section>
       : <WebsiteEditor key={draft.data?.version ?? 0} page={page} initial={storefrontEditorDocument(key, draft.data?.content ?? live.data?.content)}
         version={draft.data?.version ?? 0} liveVersion={live.data?.version ?? 0} media={media.data} revisions={revisions.data} />}

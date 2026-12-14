@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { readAdminCatalog, requireCatalog } from "@/lib/catalogAdmin";
 import { readCatalogOverview } from "@/lib/adminData";
 import { ProductsTable } from "../../CatalogForms";
@@ -7,10 +8,14 @@ import { AdminMetrics } from "../../OperationSummary";
 export const metadata = { title: "Products" };
 export default async function ProductsPage() {
   const { auth, role } = await requireCatalog();
-  const [catalog, overview] = await Promise.all([readAdminCatalog(auth), readCatalogOverview(auth, role)]);
+  const [catalog, overview, effectivePrices] = await Promise.all([
+    readAdminCatalog(auth), readCatalogOverview(auth, role),
+    auth.from("taazivo_effective_prices").select("product_variant_id,price_paise"),
+  ]);
+  const prices = Object.fromEntries((effectivePrices.data ?? []).map(({ product_variant_id, price_paise }) => [product_variant_id, price_paise]));
   return <>
     <div className="admin-page-heading"><div><h1>Products</h1><p>Manage produce, selling packs and storefront availability.</p></div>
-      <Link className="admin-primary" href="/admin/products/new">Add product</Link></div>
+      <Link className="admin-primary" href="/admin/products/new"><Plus aria-hidden="true" /> Add product</Link></div>
     {catalog ? <>
       <AdminMetrics metrics={[
         { label: "Active products", value: overview?.active_products },
@@ -18,7 +23,7 @@ export default async function ProductsPage() {
         { label: "Active variants", value: overview?.active_variants },
         { label: "Prices due", value: overview?.variants_due },
       ]} />
-      <div className="admin-data-status"><ProductsTable products={catalog.products} categories={catalog.categories} /></div>
+      <div className="admin-data-status"><ProductsTable products={catalog.products} categories={catalog.categories} prices={prices} /></div>
     </> :
       <p role="alert" className="admin-error">The catalog could not be loaded.</p>}
   </>;
