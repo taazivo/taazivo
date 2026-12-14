@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
 import { indiaDateTime } from "@/lib/adminTime";
 import { PaymentOptions } from "@/app/checkout/PaymentOptions";
+import { CancelOrderButton } from "./CancelOrderButton";
 import { Phase6Form } from "@/components/Phase6Form";
 import { OrderProgress } from "@/components/OrderProgress";
 import { submitReview } from "@/app/phase6Actions";
@@ -41,6 +42,7 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
         {!waiting && <OrderProgress status={order.status} />}
         <p>{order.address_snapshot.full_name}<br/>{addressText(order.address_snapshot)}</p>
         <p><Link className="profile-back" href={`/account/support?order=${id}`}>Get help with this order</Link></p>
+        {(order.status === "new" || order.status === "confirmed") && <CancelOrderButton orderId={id} />}
       </section>
       <section className="profile-card order-price-summary"><h2>Order total</h2>
         <ul>{order.items?.map((item)=><li key={item.variant_id}><span>{item.product_name} ({item.pack_label}) × {item.quantity}</span><b>₹{money(item.price_paise*item.quantity/100)}</b></li>)}</ul>

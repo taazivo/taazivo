@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ChevronDown,
   ChevronLeft,
@@ -65,21 +66,17 @@ export function CatalogBrowser({
     return () => viewport.removeEventListener("change", update);
   }, [isShop]);
 
+  const searchParams = useSearchParams();
+
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setSelectedCategory(params.get("category") ?? initialCategorySlug ?? "all");
-    const subcategory = params.get("subcategory");
+    setSelectedCategory(searchParams.get("category") ?? initialCategorySlug ?? "all");
+    const subcategory = searchParams.get("subcategory");
     setSelectedSubcategories(subcategory ? [subcategory] : []);
+    setSearch(searchParams.get("search") ?? "");
+    setWishlistOnly(searchParams.get("wishlist") === "1");
+    setPriceDroppedOnly(searchParams.get("deals") === "1");
     setPage(1);
-  }, [initialCategorySlug]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("search")) setSearch(params.get("search") ?? "");
-    if (params.get("wishlist") === "1") setWishlistOnly(true);
-    if (params.get("deals") === "1") setPriceDroppedOnly(true);
-
-  }, []);
+  }, [initialCategorySlug, searchParams]);
 
   const rangeMax = Math.ceil(Math.max(400, ...items.map((item) => item.price)));
   const activeCategoryMeta = categories.find((c) => c.slug === selectedCategory);
