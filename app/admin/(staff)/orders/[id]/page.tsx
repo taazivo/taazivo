@@ -42,7 +42,8 @@ export default async function StaffOrderPage({params,searchParams}:{params:Promi
         {!packing&&<p>{order.address_snapshot.full_name} · {order.address_snapshot.phone}<br/>{addressText(order.address_snapshot)}</p>}
         {order.address_snapshot.instructions&&<p>{order.address_snapshot.instructions}</p>}
       </section>
-      {!packing&&<section className="admin-card"><h2>Payment</h2><p>{order.settled_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}</p>
+      {!packing&&<section className="admin-card"><h2>Payment</h2><p>{order.payment_method === "upi" || order.settled_method === "upi" ? "Prepaid UPI" : "Cash on Delivery"} · {order.payment_status}</p>
+        {order.payment_method === "upi" && order.status === "new" && <p>Bank verification is required before fulfillment. <Link href={`/admin/payments?order=${encodeURIComponent(order.order_number)}`}>Open payments</Link></p>}
         <dl className="admin-stat-list"><div><dt>Subtotal</dt><dd>₹{money(order.subtotal_paise/100)}</dd></div>
           <div><dt>Delivery</dt><dd>₹{money(order.delivery_fee_paise/100)}</dd></div>
           <div><dt>Discount</dt><dd>₹{money(order.discount_paise/100)}</dd></div>

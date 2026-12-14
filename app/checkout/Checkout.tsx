@@ -61,13 +61,13 @@ export function Checkout({addresses}:{addresses:Address[]}) {
       try {
         const result=await submitOrder(addressId,prepared.lines,slot,review.requestKey,quote);
         if (!result.id) {
-          setError(result.error ?? "The order could not be confirmed.");
+          setError(result.error ?? "Payment could not be started.");
           if (result.changed) setReview(null);
           return;
         }
         removeCartItems(keys);
-        router.push(`/account/orders/${result.id}?placed=1`);
-      } catch {setError("The order could not be confirmed. Retry this checkout.");}
+        router.push(`/account/orders/${result.id}?pay=1`);
+      } catch {setError("Payment could not be started. Retry this checkout.");}
     });
   }
   return <div className="order-checkout-grid">
@@ -97,8 +97,8 @@ export function Checkout({addresses}:{addresses:Address[]}) {
         <dl><div><dt>Subtotal</dt><dd>₹{money(quote.subtotal_paise/100)}</dd></div>
           <div><dt>Delivery</dt><dd>{quote.delivery_fee_paise? `₹${money(quote.delivery_fee_paise/100)}`:"Free"}</dd></div>
           <div><dt>Total payable</dt><dd><strong>₹{money(quote.total_paise/100)}</strong></dd></div></dl>
-        <p>Payment method · Cash on Delivery</p>
-        <button className="home-button home-primary" type="button" disabled={pending||!slot} onClick={order}>{pending?"Placing order…":"Place COD order"}</button>
+        <p>Payment method · Prepaid UPI</p>
+        <button className="home-button home-primary" type="button" disabled={pending||!slot} onClick={order}>{pending?"Preparing payment…":"Continue to UPI payment"}</button>
       </>:<p>Review your address to see the delivery date, available slots and final amount.</p>}
     </section>
   </div>;

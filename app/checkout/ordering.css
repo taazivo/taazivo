@@ -57,3 +57,9 @@
 .order-tracking-steps > li[data-complete="true"] .order-tracking-marker,
 .order-tracking-steps > li[aria-current="step"] .order-tracking-marker { background: #236638; color: white; border-color: #236638; }
 .order-tracking-cancelled { color: #96302c; }
+
+.prepaid-options { margin-block: 18px; }
+.prepaid-qr { display: grid; justify-items: start; gap: 8px; margin-block: 12px; }
+@media (min-width: 768px) {
+  .prepaid-options:has(.prepaid-qr) .prepaid-upi-app { display: none; }
+}

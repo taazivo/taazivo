@@ -34,9 +34,9 @@ insert into public.taazivo_staff_roles(user_id,role) values
 insert into public.taazivo_delivery_batches(zone_id,delivery_date)
  select id,(now() at time zone 'Asia/Kolkata')::date from public.taazivo_delivery_zones order by id limit 1;
 insert into public.taazivo_orders(id,customer_id,request_key,address_snapshot,zone_id,batch_id,delivery_date,delivery_slot,
- subtotal_paise,delivery_fee_paise,status)
+ subtotal_paise,delivery_fee_paise,status,payment_method)
  select '70700000-0000-4000-8000-000000000004','70700000-0000-4000-8000-000000000002',gen_random_uuid(),'{}',
- zone_id,id,delivery_date,'Standard delivery',10000,0,'packed'
+ zone_id,id,delivery_date,'Standard delivery',10000,0,'packed','cod'
  from public.taazivo_delivery_batches order by id limit 1;
 
 set local role anon;

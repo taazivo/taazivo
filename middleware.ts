@@ -26,7 +26,8 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  await auth.auth.getUser();
+  // Refresh session cookies here. Protected pages and actions verify the user with Auth.
+  await auth.auth.getSession();
   return response;
 }
 

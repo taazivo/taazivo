@@ -29,10 +29,20 @@ Promise<{ id?: string; error?: string; changed?: boolean }> {
     || !expected || JSON.stringify(expected).length>100_000) return { error:"Review delivery and basket details before placing the order." };
   const auth=await storefrontAuth();
   if (!auth) return { error:"Checkout is temporarily unavailable." };
-  const result=await auth.rpc("taazivo_place_order",{p_address:address,p_lines:lines,p_slot:slot,p_request:requestKey,p_expected:expected});
+  const result=await auth.rpc("taazivo_start_prepaid",{p_address:address,p_lines:lines,p_slot:slot,p_request:requestKey,p_expected:expected});
   if (result.error) return { error:checkoutError(result.error), changed:result.error.code==="40001" };
-  if (!isCmsId(result.data)) return {error:"Could not confirm the order. Retry this checkout."};
+  if (!isCmsId(result.data)) return {error:"Could not start payment. Retry this checkout."};
   revalidatePath("/account/orders");
   revalidatePath("/admin","layout");
   return {id:result.data};
+}
+
+export async function retryPrepaid(order: string, request: string) {
+  if (!isCmsId(order) || !isCmsId(request)) return { error: "Invalid payment request." };
+  const auth = await storefrontAuth();
+  if (!auth) return { error: "Sign in before retrying payment." };
+  const { error } = await auth.rpc("taazivo_retry_prepaid", { p_order: order, p_request: request });
+  if (error) return { error: checkoutError(error) };
+  revalidatePath(`/account/orders/${order}`);
+  return { error: "" };
 }

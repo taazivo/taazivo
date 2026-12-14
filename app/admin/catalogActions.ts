@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { catalogActionAccess } from "@/lib/catalogAdmin";
 import { parseCatalogCsv, parsePaise } from "@/lib/catalogCsv";
@@ -36,6 +36,7 @@ function imagePaths(text: string) {
 }
 function refreshCatalog() {
   revalidatePath("/admin", "layout");
+  revalidateTag("public-catalog");
   revalidatePath("/api/catalog");
   revalidatePath("/categories/[slug]", "page");
   revalidatePath("/products/[slug]", "page");

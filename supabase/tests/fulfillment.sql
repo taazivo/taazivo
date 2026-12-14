@@ -1,5 +1,6 @@
 -- Run on a disposable database after the fulfillment migration. All fixture changes roll back.
 begin;
+insert into public.taazivo_upi_settings values(true,'taazivo@fixture','Taazivo sample merchant',true,true);
 insert into auth.users(id,email,email_confirmed_at) values
  ('50500000-0000-4000-8000-000000000001','phase5-manager@example.test',now()),
  ('50500000-0000-4000-8000-000000000002','phase5-customer@example.test',now()),
@@ -29,9 +30,9 @@ declare addr uuid; order_id uuid; quote jsonb;
 begin
  addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}',false);
  quote:=public.taazivo_checkout_quote(addr,lines);
- order_id:=public.taazivo_place_order(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ order_id:=public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
  begin
-  perform public.taazivo_place_order(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
+  perform public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
   raise exception 'Preorder capacity was exceeded';
  exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.fulfillment_order',order_id::text,true);
@@ -39,7 +40,8 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
-select public.taazivo_change_orders(array[current_setting('taazivo_test.fulfillment_order')::uuid],'{"status":"confirmed"}');
+select public.taazivo_verify_prepaid(id,(public.taazivo_prepaid_view(id)->>'id')::uuid,total_paise,'FULFILL-UTR-6000')
+from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid;
 reset role;
 update public.taazivo_delivery_batches set closed_at=now()
 where id=(select batch_id from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid);
@@ -125,16 +127,16 @@ begin
    raise exception 'Delivery did not appear on rescheduled date';end if;
  perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000044','out_for_delivery','',null);
  begin perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000045','delivered','',1);
-   raise exception 'Incorrect cash amount was accepted';
- exception when invalid_parameter_value then null;end;
- perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000045','delivered','',6000);
- perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000045','delivered','',6000);
+   raise exception 'Cash collection was accepted';
+ exception when insufficient_privilege then null;end;
+ perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000045','delivered','',null);
+ perform public.taazivo_delivery_step(target,'50500000-0000-4000-8000-000000000045','delivered','',null);
 end $$;
 reset role;
 do $$ begin
  if (select count(*) from public.taazivo_delivery_events where request_key='50500000-0000-4000-8000-000000000045')<>1 then
    raise exception 'Agent retry added duplicate events';end if;
  if not exists(select 1 from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid and status='delivered' and payment_status='collected') then
-   raise exception 'Delivery and COD were not recorded';end if;
+   raise exception 'Prepaid order delivery was not recorded';end if;
 end $$;
 rollback;

@@ -12,8 +12,8 @@ insert into public.taazivo_staff_roles(user_id,role) values
  ('60600000-0000-4000-8000-000000000005','website_manager');
 insert into public.taazivo_delivery_batches(zone_id,delivery_date)
  select id,(now() at time zone 'Asia/Kolkata')::date from public.taazivo_delivery_zones limit 1;
-insert into public.taazivo_orders(id,customer_id,request_key,address_snapshot,zone_id,batch_id,delivery_date,delivery_slot,subtotal_paise,delivery_fee_paise,status)
- select n::uuid,'60600000-0000-4000-8000-000000000002',n::uuid,'{}',zone_id,id,delivery_date,'Standard delivery',10000,0,'delivered'
+insert into public.taazivo_orders(id,customer_id,request_key,address_snapshot,zone_id,batch_id,delivery_date,delivery_slot,subtotal_paise,delivery_fee_paise,status,payment_method)
+ select n::uuid,'60600000-0000-4000-8000-000000000002',n::uuid,'{}',zone_id,id,delivery_date,'Standard delivery',10000,0,'delivered','cod'
  from public.taazivo_delivery_batches
  cross join unnest(array['60600000-0000-4000-8000-000000000011','60600000-0000-4000-8000-000000000012']) n;
 update public.taazivo_orders set payment_status='collected' where id='60600000-0000-4000-8000-000000000011';

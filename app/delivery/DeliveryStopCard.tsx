@@ -12,7 +12,6 @@ function allowed(stop:DeliveryStop,office:boolean):DeliveryEvent[] {
     case "packed":return office?["ready_for_dispatch"]:[];
     case "ready_for_dispatch":return ["out_for_delivery",...(office||stop.last_event==="failed"||stop.last_event==="customer_unavailable"?["rescheduled" as const]:[])];
     case "out_for_delivery":return ["delivered","failed","customer_unavailable","rescheduled"];
-    case "delivered":return stop.payment_status==="pending"?["cod_collected"]:[];
     default:return [];
   }
 }
@@ -34,7 +33,7 @@ export function DeliveryStopCard({stop,office,initialRequest}:{stop:DeliveryStop
     <p><strong>{orderStatuses[stop.status]}</strong>{lastEvent&&<small>Latest update · {lastEvent}</small>}</p>
     <p><b>{address.full_name}</b><br/>{addressText(address)}</p>
     {address.instructions&&<p className="fulfill-delivery-instructions">{address.instructions}</p>}
-    <p className="fulfill-cod"><b>₹{money(stop.total_paise/100)}</b><span>{stop.payment_status==="collected"?"Payment collected":"Cash on Delivery"}</span></p>
+    <p className="fulfill-cod"><b>₹{money(stop.total_paise/100)}</b><span>{stop.payment_status==="collected"?"Payment collected":"Payment pending"}</span></p>
     <div className="fulfill-stop-tools">
       <a href={`tel:+91${address.phone}`}><Phone size={18}/>Call customer</a>
       <a href={direction} target="_blank" rel="noreferrer"><MapPin size={18}/>Directions</a>
@@ -45,8 +44,6 @@ export function DeliveryStopCard({stop,office,initialRequest}:{stop:DeliveryStop
         {options.map((option)=><option key={option} value={option}>{deliveryEvents[option]}</option>)}
       </select></label>
       {["failed","customer_unavailable","rescheduled"].includes(selected)&&<label>Reason<textarea name="note" rows={2} maxLength={500} required/></label>}
-      {stop.payment_status==="pending"&&(selected==="delivered"||selected==="cod_collected")&&<label>Cash received (₹){selected==="delivered"?" (optional)":""}
-        <input name="cash" inputMode="decimal" type="number" min={0} step="0.01" placeholder={String(stop.total_paise/100)} required={selected==="cod_collected"}/></label>}
       <button className="home-button home-primary" disabled={pending}>{pending?"Updating…":deliveryEvents[selected]}</button>
     </form>}
     {state.error&&<p role="alert" className="site-dialog-error">{state.error}</p>}

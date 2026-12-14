@@ -38,7 +38,7 @@ export type Operations = { agent_id: string | null; delivery_sequence: number | 
 export type Order = {
   id: string; order_number: string; customer_id: string | null; address_snapshot: AddressSnapshot;
   zone_id: string; batch_id: string; delivery_date: string; delivery_slot: string; status: OrderStatus;
-  created_at: string; updated_at: string; payment_method: "cod"; settled_method: "cod" | "upi" | null; payment_status: "pending" | "collected" | "cancelled";
+  created_at: string; updated_at: string; payment_method: "cod" | "upi"; settled_method: "cod" | "upi" | null; payment_status: "pending" | "collected" | "cancelled";
   subtotal_paise: number; delivery_fee_paise: number; discount_paise: number; total_paise: number;
   items?: OrderItem[]; ops?: Operations | null;
 };

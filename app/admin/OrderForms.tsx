@@ -45,14 +45,14 @@ export function OrderUpdate({order,zones,agents}:{order:Order;zones:DeliveryZone
     <input type="hidden" name="orders" value={order.id}/>
     <div className="catalog-admin-fields">
       <label>Status<select name="status" defaultValue=""><option value="">Keep {orderStatuses[order.status]}</option>
-        {orderTransitions[order.status].map((status)=><option value={status} key={status}>{orderStatuses[status]}</option>)}</select></label>
+        {orderTransitions[order.status].filter((status) => status !== "confirmed" || order.payment_method !== "upi" || order.payment_status === "collected").map((status)=><option value={status} key={status}>{orderStatuses[status]}</option>)}</select></label>
       <label>Zone correction<select name="zone_id" defaultValue=""><option value="">Keep assigned zone</option>
         {zones.filter((zone)=>zone.is_active && zone.id!==order.zone_id).map(({id,name})=><option value={id} key={id}>{name}</option>)}
       </select></label>
       <label>Delivery agent<select name="agent_id" defaultValue={order.ops?.agent_id??"unassigned"}><option value="unassigned">Unassigned</option>
         {agents.map(({id,name})=><option value={id} key={id}>{name}</option>)}</select></label>
       <label>Delivery sequence<input type="number" name="sequence" defaultValue={order.ops?.delivery_sequence??""} min={1}/></label>
-      {order.payment_status==="pending" && <label className="catalog-admin-check"><input type="checkbox" name="collected"/>Record COD collection</label>}
+      {order.payment_method==="cod" && order.payment_status==="pending" && <label className="catalog-admin-check"><input type="checkbox" name="collected"/>Record COD collection</label>}
       <label className="catalog-admin-wide">Internal notes<textarea name="notes" defaultValue={order.ops?.internal_notes??""} maxLength={2000} rows={3}/></label>
     </div>
     <Notice state={state}/><button className="admin-primary" disabled={pending}>{pending?"Saving…":"Update order"}</button>
