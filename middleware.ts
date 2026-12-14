@@ -13,7 +13,9 @@ export async function middleware(request: NextRequest) {
       path: "/",
       httpOnly: true,
       sameSite: "lax",
-      secure: (process.env.TAAZIVO_SITE_URL ?? "").startsWith("https://") || request.nextUrl.protocol === "https:",
+      secure: (process.env.TAAZIVO_SITE_URL ?? "").startsWith("https://") ||
+        Boolean(process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL) ||
+        request.nextUrl.protocol === "https:",
     },
     cookies: {
       getAll: () => request.cookies.getAll(),

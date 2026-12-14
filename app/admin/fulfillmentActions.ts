@@ -87,7 +87,7 @@ export async function approveShortage(_:State,form:FormData):Promise<State> {
   if(!isCmsId(order)||!isCmsId(pack)||quantity===null||!issue||issue.length>500)return {error:"Review the current packing issue."};
   const result=await viewer.auth.rpc("taazivo_approve_shortage",{p_order:order,p_variant:pack,p_quantity:quantity,p_issue:issue});
   if(result.error)return {error:failure(result.error)};
-  refresh();return {success:"Quantity adjustment approved. The COD total is adjusted when packing completes."};
+  refresh();return {success:"Quantity adjustment approved. Review any partial refund in Finances if required."};
 }
 
 export async function saveAgent(_:State,form:FormData):Promise<State> {

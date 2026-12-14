@@ -46,3 +46,15 @@ export async function retryPrepaid(order: string, request: string) {
   revalidatePath(`/account/orders/${order}`);
   return { error: "" };
 }
+
+export async function cancelCustomerOrder(order: string): Promise<{ error?: string }> {
+  if (!isCmsId(order)) return { error: "Invalid order reference." };
+  const auth = await storefrontAuth();
+  if (!auth) return { error: "Sign in before cancelling an order." };
+  const { error } = await auth.rpc("taazivo_cancel_order", { p_order: order });
+  if (error) return { error: checkoutError(error) };
+  revalidatePath(`/account/orders/${order}`);
+  revalidatePath("/account/orders");
+  revalidatePath("/admin", "layout");
+  return {};
+}

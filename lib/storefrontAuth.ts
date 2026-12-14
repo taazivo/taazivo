@@ -3,7 +3,10 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
 export function storefrontOrigin() {
-  return new URL(process.env.TAAZIVO_SITE_URL || "http://localhost:3000").origin;
+  const configured = process.env.TAAZIVO_SITE_URL?.trim();
+  if (configured) return new URL(configured).origin;
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  return vercelHost ? `https://${vercelHost}` : "http://localhost:3000";
 }
 
 export async function storefrontAuth({ writable = true }: { writable?: boolean } = {}) {
