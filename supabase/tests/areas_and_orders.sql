@@ -1,12 +1,13 @@
 -- Run on a disposable database with Phase 4 applied. All fixture changes roll back.
 begin;
+insert into public.taazivo_upi_settings values(true,'taazivo@fixture','Taazivo sample merchant',true,true);
 insert into auth.users(id,email,email_confirmed_at) values
  ('50400000-0000-4000-8000-000000000001','phase4-manager@example.test',now()),
  ('50400000-0000-4000-8000-000000000002','phase4-customer@example.test',now()),
  ('50400000-0000-4000-8000-000000000003','phase4-other@example.test',now()),
  ('50400000-0000-4000-8000-000000000004','phase4-agent@example.test',now());
 insert into public.taazivo_staff_roles(user_id,role) values
- ('50400000-0000-4000-8000-000000000001','order_manager'),('50400000-0000-4000-8000-000000000004','delivery_agent');
+ ('50400000-0000-4000-8000-000000000001','super_admin'),('50400000-0000-4000-8000-000000000004','delivery_agent');
 insert into public.categories(id,name,slug,is_active) values('50400000-0000-4000-8000-000000000010','Test fruit','phase4-fruit',true);
 insert into public.products(id,category_id,name,slug,is_active) values
  ('50400000-0000-4000-8000-000000000011','50400000-0000-4000-8000-000000000010','Test apple','phase4-apple',true);
@@ -57,10 +58,10 @@ begin
  if quoted->>'zone_id'<>current_setting('taazivo_test.zone') or (quoted->>'total_paise')::integer<>4500 then
    raise exception 'Order total or exact locality did not match';
  end if;
- begin perform public.taazivo_place_order(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
+ begin perform public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
  exception when serialization_failure then null; end;
- order_id:=public.taazivo_place_order(addr,lines,'Morning',request,quoted);
- if public.taazivo_place_order(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
+ order_id:=public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted);
+ if public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
  second_quote:=public.taazivo_checkout_quote(addr,lines);
  if (second_quote->>'delivery_date')::date<>(quoted->>'delivery_date')::date+1 then raise exception 'Full batch did not advance delivery'; end if;
  if exists(select 1 from public.taazivo_order_ops) then raise exception 'Internal operations appeared in customer data'; end if;
@@ -89,7 +90,7 @@ begin
  if (select price_paise from public.taazivo_order_items where order_id=test_order)<>2100 then raise exception 'Price update changed purchase price'; end if;
  begin perform public.taazivo_change_orders(array[test_order],'{"status":"delivered"}');raise exception 'Invalid transition allowed';
  exception when invalid_parameter_value then null;end;
- perform public.taazivo_change_orders(array[test_order],'{"status":"confirmed"}');
+ perform public.taazivo_verify_prepaid(test_order,(public.taazivo_prepaid_view(test_order)->>'id')::uuid,4500,'AREA-UTR-4500');
  select delivery_date into day from public.taazivo_orders o where o.id=test_order;
  if public.taazivo_assign_area(current_setting('taazivo_test.zone')::uuid,day,'50400000-0000-4000-8000-000000000004')<>1 then raise exception 'Area assignment failed'; end if;
  if (public.taazivo_operations_summary()->>'today_orders')::integer<1 then raise exception 'Order dashboard did not count checkout'; end if;
@@ -101,6 +102,10 @@ update public.taazivo_delivery_batches set delivery_date=(now() at time zone 'As
 select public.taazivo_process_due_batches();
 do $$ begin
  if public.taazivo_process_due_batches()<>0 then raise exception 'Cutoff run was not idempotent'; end if;
+ if (select count(*) from public.taazivo_team_tasks where source_batch_id=
+   (select batch_id from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid)) <> 1 then
+   raise exception 'Batch did not create exactly one procurement task';
+ end if;
  if not exists(select 1 from public.taazivo_batch_requirements where variant_id='50400000-0000-4000-8000-000000000012' and packs=2) then
   raise exception 'Batch did not generate procurement requirements';
  end if;

@@ -69,7 +69,7 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
       const count=(status:string)=>group.filter((order)=>order.status===status).length;
       const assigned=[...new Set(group.map((order)=>agentNames.get(order.ops?.agent_id??"")??"Unassigned"))];
       const total=group.reduce((sum,order)=>sum+order.total_paise,0);
-      const cod=group.filter((order)=>order.payment_status==="pending").reduce((sum,order)=>sum+order.total_paise,0);
+      const pendingPayment=group.filter((order)=>order.payment_status==="pending").reduce((sum,order)=>sum+order.total_paise,0);
       return <section className="admin-card catalog-admin-form" key={key}>
         <div><h2>{label}</h2><p>{pins.join(", ")} · {assigned.join(", ")}</p></div>
         {!manifest&&<dl className="order-area-metrics">
@@ -77,7 +77,7 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
           <div><dt>Pending</dt><dd>{count("confirmed")+count("procurement_pending")+count("ready_for_packing")}</dd></div>
           <div><dt>Packed</dt><dd>{count("packed")}</dd></div><div><dt>Ready for dispatch</dt><dd>{count("ready_for_dispatch")}</dd></div>
           <div><dt>Delivered</dt><dd>{count("delivered")+count("replacement_requested")}</dd></div>
-          <div><dt>Order value</dt><dd>₹{money(total/100)}</dd></div><div><dt>COD to collect</dt><dd>₹{money(cod/100)}</dd></div>
+          <div><dt>Order value</dt><dd>₹{money(total/100)}</dd></div><div><dt>Pending payment</dt><dd>₹{money(pendingPayment/100)}</dd></div>
         </dl>}
         {manifest?<ol className="order-manifest">
           {sorted.map((order)=><li key={order.id}><strong>{order.order_number} · {order.address_snapshot.full_name}</strong>

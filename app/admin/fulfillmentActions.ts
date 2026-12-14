@@ -105,10 +105,9 @@ export async function advanceDelivery(_:State,form:FormData):Promise<State> {
   const viewer=await fulfillmentActionAccess("delivery");
   if(!viewer)return {error:"Delivery access required."};
   const order=get(form,"order"),request=get(form,"request"),event=get(form,"event"),note=get(form,"note");
-  const cash=get(form,"cash"),amount=cash?parsePaise(cash):null;
-  if(!isCmsId(order)||!isCmsId(request)||!Object.hasOwn(deliveryEvents,event)||note.length>500||(cash&&amount===null))
+  if(!isCmsId(order)||!isCmsId(request)||!Object.hasOwn(deliveryEvents,event)||note.length>500||event==="cod_collected")
     return {error:"Check the delivery action and COD amount."};
-  const result=await viewer.auth.rpc("taazivo_delivery_step",{p_order:order,p_request:request,p_event:event,p_note:note,p_cash:amount});
+  const result=await viewer.auth.rpc("taazivo_delivery_step",{p_order:order,p_request:request,p_event:event,p_note:note,p_cash:null});
   if(result.error)return {error:failure(result.error)};
   refresh();return {success:"Delivery updated."};
 }

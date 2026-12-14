@@ -521,3 +521,7 @@
 .admin-coverage-rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 
 .admin-blog-preview { align-self: start; }
+
+.admin-team-employee { display: flex; align-items: center; gap: 0.75rem; }
+.admin-team-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: #e4eee4; color: #19553e; font-weight: 700; }
+.admin-form .phase-check input[type="checkbox"], .phase-fields .phase-check input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 16px; }

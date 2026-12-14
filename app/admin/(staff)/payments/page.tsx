@@ -5,6 +5,7 @@ import { canManageFinance } from "@/lib/adminPermissions";
 import { indiaDateTime } from "@/lib/adminTime";
 import { asRupees } from "@/lib/phase6";
 import { Phase6Form } from "@/components/Phase6Form";
+import { saveMerchantUpi, verifyPrepaid } from "../../prepaidActions";
 import { recordPayment } from "../../phase6Actions";
 import { readReportDates } from "@/lib/reportDates";
 
@@ -19,16 +20,42 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const query = await searchParams;
   const { from, to, error } = readReportDates(query);
   const order = typeof query.order === "string" ? query.order.trim().slice(0, 40) : "";
-  const result = error ? null : await auth.rpc("taazivo_payment_workspace", { p_from: from, p_to: to, p_order: order || null });
+  const [result, merchantResult, queue] = await Promise.all([
+    error ? null : auth.rpc("taazivo_payment_workspace", { p_from: from, p_to: to, p_order: order || null }),
+    auth.rpc("taazivo_merchant_upi"),
+    auth.rpc("taazivo_pending_prepayments"),
+  ]);
+  const merchant = merchantResult.data;
+  const pending = (queue.data ?? []) as { order_id: string; order_number: string; attempt_id: string; total_paise: number; expires_at: string; late: boolean }[];
   const orders = (result?.data ?? []) as PaymentOrder[];
   return <>
-    <div className="admin-page-heading"><div><h1>Payments</h1><p>Review COD receipts, reconcile verified UPI transfers and log refunds.</p></div><Link className="admin-link-button" href="/admin/reports">Financial reports</Link></div>
+    <div className="admin-page-heading"><div><h1>Payments</h1><p>Verify prepaid UPI transfers, manage your merchant account and record refunds.</p></div><Link className="admin-link-button" href="/admin/reports">Financial reports</Link></div>
+    <section className="admin-card"><h2>Merchant UPI settings</h2>
+      {merchantResult.error ? <p role="alert">Could not load prepaid settings.</p> :
+        <Phase6Form action={saveMerchantUpi} className="phase-fields" label="Save merchant settings">
+          <label>Merchant UPI ID<input name="merchant_id" defaultValue={merchant?.merchant_id} required /></label>
+          <label>Merchant account name<input name="merchant_name" defaultValue={merchant?.merchant_name} required maxLength={100} /></label>
+          <label className="phase-check"><input type="checkbox" name="app_enabled" defaultChecked={merchant?.app_enabled ?? true} />Direct UPI app payment</label>
+          <label className="phase-check"><input type="checkbox" name="qr_enabled" defaultChecked={merchant?.qr_enabled ?? true} />Amount-specific UPI QR</label>
+        </Phase6Form>}
+    </section>
+    <section className="admin-card"><h2>Awaiting bank verification</h2>
+      {queue.error ? <p role="alert">Could not load the prepaid verification queue.</p> : !pending.length ? <p>No prepaid orders awaiting verification.</p> :
+        pending.map((entry) => <details key={entry.attempt_id}><summary>{entry.order_number} · {asRupees(entry.total_paise)} · {indiaDateTime(entry.expires_at)} IST{entry.late && " · Cancelled order"}</summary>
+          <Phase6Form action={verifyPrepaid.bind(null, entry.order_id, entry.attempt_id, entry.late)} label={entry.late ? "Record late receipt for refund" : "Verify and confirm order"} className="phase-fields">
+            <p>Payment reference {entry.attempt_id.replaceAll("-", "")}</p>
+            <label>Amount received (₹)<input required name="amount" inputMode="decimal" /></label>
+            <label>Bank transaction reference<input required name="reference" maxLength={100} /></label>
+            <label className="phase-check"><input type="checkbox" name="confirmed" required />I matched this payment in the merchant bank account.</label>
+          </Phase6Form>
+        </details>)}
+    </section>
     <form className="admin-card phase-filter"><label>From<input type="date" name="from" defaultValue={from} required /></label>
       <label>To<input type="date" name="to" defaultValue={to} required /></label>
       <label>Order reference<input name="order" defaultValue={order} placeholder="TZ-…" maxLength={40} /></label>
       <button>Apply filters</button>
     </form>
-    <p>COD receipts post automatically when collection is confirmed. Verify external UPI receipts and issued refunds against the bank before entry.</p>
+    <p>Verify issued refunds against the bank before recording them. Historical receipts remain in the ledger.</p>
     {(error || result?.error) && <p role="alert">{error || "Could not load payments."}</p>}
     {!error && !result?.error && !orders.length && <p>No matching orders.</p>}
     {orders.length === 250 && <p>Showing the latest 250 results. Narrow the date range or search an order reference.</p>}
@@ -53,7 +80,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         </li>)}</ul>}
         <div className="phase-record-actions">{kinds.map((kind) => <details key={kind}><summary>{labels[kind]}</summary>
           <Phase6Form action={recordPayment.bind(null, item.id, kind)} requestKey label="Save payment record" className="phase-fields">
-            {kind !== "receipt" && <label>Method<select name="method" defaultValue={receipt?.method ?? "cod"}><option value="cod">Cash</option><option value="upi">UPI</option></select></label>}
+            {kind !== "receipt" && <label>Method<select name="method" defaultValue={receipt?.method ?? "upi"}>{receipt?.method === "cod" && <option value="cod">Historical cash refund</option>}<option value="upi">UPI</option></select></label>}
             <label>Amount (₹)<input name="amount" inputMode="decimal" required defaultValue={kind === "receipt" ? (item.total_paise / 100).toFixed(2) : undefined} /></label>
             <label>Transaction reference<input name="reference" required={kind === "receipt"} maxLength={100} /></label>
             <label>{kind === "receipt" ? "Note" : "Reason"}<textarea name="note" required={kind !== "receipt"} maxLength={500} rows={2} /></label>

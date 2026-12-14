@@ -14,10 +14,10 @@ export async function GET(request: NextRequest) {
     const recovery = searchParams.get("flow") === "recovery" || type === "recovery";
     if (auth && code) {
       const { error } = await auth.auth.exchangeCodeForSession(code);
-      if (!error) destination.searchParams.set("account", recovery ? "reset" : "confirmed");
-    } else if (auth && token && (type === "email" || type === "signup" || type === "recovery")) {
+      if (!error) destination.searchParams.set("account", recovery || type === "invite" || searchParams.get("flow") === "invite" ? "reset" : "confirmed");
+    } else if (auth && token && (type === "email" || type === "signup" || type === "invite" || type === "recovery")) {
       const { error } = await auth.auth.verifyOtp({ token_hash: token, type });
-      if (!error) destination.searchParams.set("account", recovery ? "reset" : "confirmed");
+      if (!error) destination.searchParams.set("account", recovery || type === "invite" || searchParams.get("flow") === "invite" ? "reset" : "confirmed");
     }
   } catch { /* Return visitors to the account dialog if the authentication provider is unavailable. */ }
 
