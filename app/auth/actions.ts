@@ -3,6 +3,7 @@
 import type { AuthError } from "@supabase/supabase-js";
 import { accountDetails, accountUnavailable as unavailable, readAccount, type AccountSummary } from "@/lib/accountProfile";
 import { storefrontAuth, storefrontOrigin } from "@/lib/storefrontAuth";
+import { profileName, profilePhone } from "@/lib/profileFields";
 
 export type AccountMode = "login" | "register" | "forgot" | "reset";
 export type AccountResult = AccountSummary & { message?: string };
@@ -42,7 +43,15 @@ export async function submitAccount(mode: AccountMode, form: FormData): Promise<
         return error ? authError(error, "The email or password is incorrect.") : await accountDetails(auth, data.user);
       }
       case "register": {
-        const { data, error } = await auth.auth.signUp({ email, password, options: { emailRedirectTo: callback.href } });
+        const name = profileName(form.get("name"));
+        const phone = profilePhone(form.get("phone"));
+        if (!name) return { error: "Enter your full name with up to 80 characters." };
+        if (!phone) return { error: "Enter a valid 10-digit mobile number." };
+        if (password !== form.get("confirmPassword")) return { error: "The passwords do not match." };
+        const { data, error } = await auth.auth.signUp({ email, password, options: {
+          emailRedirectTo: callback.href,
+          data: { display_name: name, phone_number: phone },
+        } });
         if (error && error.code !== "user_already_exists" && error.code !== "email_exists") {
           return authError(error, "Could not create your account. Check your details and try again.");
         }

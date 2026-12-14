@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { LayoutDashboard, UserRound } from "lucide-react";
+import { useEffect, useId, useState, type ComponentProps, type FormEvent } from "react";
+import { ArrowRight, Crown, Eye, EyeOff, Headset, Heart, LayoutGrid, LockKeyhole, LogOut, Mail, MapPin, Package, Phone, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getAccount, signOutAccount, submitAccount, type AccountMode, type AccountResult } from "@/app/auth/actions";
 import { StorefrontDialog } from "@/components/StorefrontParts";
@@ -10,11 +11,35 @@ import { adminRoles } from "@/lib/adminPermissions";
 export type AccountNotice = "confirmed" | "reset" | "link-error";
 
 const forms = {
-  login: { title: "Sign in", action: "Sign in" },
-  register: { title: "Create an account", action: "Create account" },
-  forgot: { title: "Forgot your password?", action: "Send reset link" },
-  reset: { title: "Set a new password", action: "Update password" },
+  login: { title: "Sign in to Taazivo", subtitle: "Access your orders, saved addresses and faster checkout.", action: "Sign in" },
+  register: { title: "Create your Taazivo account", subtitle: "Save addresses, track orders, and checkout faster.", action: "Create account" },
+  forgot: { title: "Forgot your password?", subtitle: "Enter your email address to get a password reset link.", action: "Send reset link" },
+  reset: { title: "Set a new password", subtitle: "Choose a new password for your Taazivo account.", action: "Update password" },
 };
+
+const accountLinks = [
+  { label: "My Profile", href: "/account", Icon: UserRound },
+  { label: "Saved Addresses", href: "/account/addresses", Icon: MapPin },
+  { label: "My Orders", href: "/account/orders", Icon: Package },
+  { label: "Wishlist", href: "/shop?wishlist=1", Icon: Heart },
+  { label: "Customer Support", href: "/account/support", Icon: Headset },
+];
+
+function AccountInput({ title, icon: Icon, type, ...input }: ComponentProps<"input"> & { title: string; icon: typeof Mail }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const password = type === "password";
+  return <div className="storefront-field">
+    <label htmlFor={id}>{title}</label>
+    <span className="storefront-field-control">
+      <Icon aria-hidden="true" />
+      <input id={id} type={password && visible ? "text" : type} {...input} />
+      {password && <button type="button" className="storefront-field-toggle" disabled={input.disabled}
+        aria-label={`${visible ? "Hide" : "Show"} ${title.toLowerCase()}`} aria-pressed={visible}
+        onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</button>}
+    </span>
+  </div>;
+}
 
 export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice | null; onClose: () => void }) {
   const [mode, setMode] = useState<AccountMode>(notice === "reset" ? "reset" : "login");
@@ -81,41 +106,55 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
   }
 
   const showAccount = Boolean(account.email) && mode !== "reset";
-  return <StorefrontDialog title={showAccount ? "Your account" : forms[mode].title} onClose={onClose} className="account-dialog">
+  const compact = mode === "register" && !showAccount;
+  return <StorefrontDialog title={showAccount ? "Your account" : forms[mode].title} onClose={onClose}
+    subtitle={showAccount ? undefined : forms[mode].subtitle}
+    className={`storefront-auth-dialog ${showAccount ? "storefront-signed-in" : compact ? "storefront-register" : ""}`}
+    art={<div className="storefront-dialog-art storefront-basket-art" aria-hidden="true">
+      <img src="/images/taazivo/account/produce-basket.webp" width={540} height={280} alt="" />
+      <span className="storefront-art-rays" />
+    </div>}>
     {loading ? <p role="status">Loading your account…</p> : showAccount ? <>
-      <div className="account-identity">
+      <div className="account-identity storefront-account-identity">
         <span className="account-avatar"><UserRound aria-hidden="true" /></span>
         <div>
           <strong>{account.name || "Taazivo account"}</strong>
           <p className="account-email">{account.email}</p>
         </div>
-        {account.staffRole && <span className="account-role">{adminRoles[account.staffRole]}</span>}
+        {account.staffRole && <span className="account-role"><Crown aria-hidden="true" />{adminRoles[account.staffRole]}</span>}
       </div>
-      <div className="account-links">
-        {account.staffRole && <a className="home-button home-primary" href="/admin"><LayoutDashboard aria-hidden="true" />Admin Dashboard</a>}
-        <a className={account.staffRole ? "home-button home-secondary" : "home-button home-primary"} href="/account">My Profile</a>
-        <button className="home-button home-secondary" type="button" disabled={pending} onClick={signOut}>{pending ? "Signing out…" : "Sign out"}</button>
+      <div className="storefront-account-links">
+        {account.staffRole && <a className="storefront-account-link storefront-solid" href="/admin"><LayoutGrid aria-hidden="true" />Admin Dashboard<ArrowRight aria-hidden="true" /></a>}
+        {accountLinks.map(({ label, href, Icon }) => <Link className="storefront-account-link" key={href} href={href}
+          onClick={onClose} prefetch={false}><Icon aria-hidden="true" />{label}<ArrowRight aria-hidden="true" /></Link>)}
       </div>
+      <div className="storefront-signout"><button className="storefront-button storefront-outline" type="button" disabled={pending}
+        onClick={signOut}><LogOut aria-hidden="true" />{pending ? "Signing out…" : "Sign out"}</button></div>
     </> : <>
-      <form className="account-form" onSubmit={send} key={mode}>
-        {mode !== "reset" && <label>Email address
-          <input name="email" type="email" autoComplete="email" maxLength={254} value={email}
-            onChange={(event) => setEmail(event.target.value)} required autoFocus disabled={pending} />
-        </label>}
-        {mode !== "forgot" && <label>{mode === "reset" ? "New password" : "Password"}
-          <input name="password" type="password" minLength={mode === "login" ? undefined : 8} maxLength={128}
-            autoComplete={mode === "login" ? "current-password" : "new-password"} required autoFocus={mode === "reset"} disabled={pending} />
-        </label>}
-        {mode === "reset" && <label>Confirm new password
-          <input name="confirmPassword" type="password" minLength={8} maxLength={128} autoComplete="new-password" required disabled={pending} />
-        </label>}
-        <button className="home-button home-primary" type="submit" disabled={pending}>{pending ? "Please wait…" : forms[mode].action}</button>
+      <form className="storefront-form" onSubmit={send} key={mode}>
+        {compact && <AccountInput title="Full name" icon={UserRound} name="name" autoComplete="name" maxLength={80}
+          placeholder="Enter your full name" required disabled={pending} />}
+        {mode !== "reset" && <AccountInput title="Email address" icon={Mail} name="email" type="email" autoComplete="email"
+          maxLength={254} value={email} placeholder="Enter your email address" onChange={(event) => setEmail(event.target.value)} required disabled={pending} />}
+        {compact && <AccountInput title="Mobile number" icon={Phone} name="phone" type="tel" autoComplete="tel-national" inputMode="tel"
+          maxLength={24} placeholder="Enter 10-digit mobile number" required disabled={pending} />}
+        {mode !== "forgot" && <AccountInput title={mode === "reset" ? "New password" : "Password"} icon={LockKeyhole}
+          name="password" type="password" minLength={mode === "login" ? undefined : 8} maxLength={128}
+          placeholder={mode === "login" ? "Enter your password" : "Create a password"}
+          autoComplete={mode === "login" ? "current-password" : "new-password"} required disabled={pending} />}
+        {(compact || mode === "reset") && <AccountInput title={compact ? "Confirm password" : "Confirm new password"} icon={LockKeyhole}
+          name="confirmPassword" type="password" minLength={8} maxLength={128} autoComplete="new-password"
+          placeholder="Confirm your password" required disabled={pending} />}
+        <button className="storefront-button storefront-solid" type="submit" disabled={pending}>{pending ? "Please wait…" : forms[mode].action}</button>
       </form>
-      {mode !== "reset" && <div className="account-links">
+      {compact && <p className="storefront-legal">By continuing, you agree to our <Link href="/terms-conditions" onClick={onClose}>Terms</Link> &amp; <Link href="/privacy-policy" onClick={onClose}>Privacy Policy</Link>.</p>}
+      {mode !== "reset" && <div className="storefront-auth-footer">
         {mode === "login" ? <>
-          <button type="button" disabled={pending} onClick={() => showForm("register")}>Create an account</button>
-          <button type="button" disabled={pending} onClick={() => showForm("forgot")}>Forgot password?</button>
-        </> : <button type="button" disabled={pending} onClick={() => showForm("login")}>Back to sign in</button>}
+          <div className="storefront-auth-divider">New to Taazivo?</div>
+          <div className="storefront-auth-switch"><button type="button" disabled={pending} onClick={() => showForm("register")}>Create an account</button>
+            <span aria-hidden="true" /><button type="button" disabled={pending} onClick={() => showForm("forgot")}>Forgot password?</button></div>
+        </> : <div className="storefront-auth-switch storefront-back-link">{compact && "Already have an account? "}
+          <button type="button" disabled={pending} onClick={() => showForm("login")}>{compact ? "Sign in" : "Back to sign in"}</button></div>}
       </div>}
     </>}
     {result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}

@@ -13,7 +13,7 @@ export const customerAccess = cache(async () => {
   const auth = await storefrontAuth({ writable: false });
   if (!auth) return null;
   const { data, error } = await auth.auth.getUser();
-  return !error && data.user?.email_confirmed_at ? { auth, userId: data.user.id } : null;
+  return !error && data.user?.email_confirmed_at ? { auth, userId: data.user.id, user: data.user } : null;
 });
 
 export async function requireOrders() {
@@ -33,10 +33,10 @@ export function readAddresses(auth: OrderAuth, customerId: string) {
 }
 
 const orderColumns = "id,order_number,customer_id,address_snapshot,zone_id,batch_id,delivery_date,delivery_slot,created_at,updated_at,status,payment_method,settled_method,payment_status,subtotal_paise,delivery_fee_paise,discount_paise,total_paise";
-export function readCustomerOrders(auth: OrderAuth, customerId: string, id?: string) {
+export function readCustomerOrders(auth: OrderAuth, customerId: string, id?: string, limit = 100) {
   const query = auth.from("taazivo_orders").select(`${orderColumns},items:taazivo_order_items(variant_id,product_slug,product_name,pack_label,pack_size,unit,quantity,price_paise)`).eq("customer_id",customerId);
   return id ? query.eq("id",id).limit(1).returns<Order[]>() :
-    query.order("created_at",{ascending:false}).limit(100).returns<Order[]>();
+    query.order("created_at",{ascending:false}).limit(limit).returns<Order[]>();
 }
 
 export function readZones(auth: OrderAuth) {

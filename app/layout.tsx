@@ -5,6 +5,7 @@ import { RootFrame } from "@/components/RootFrame";
 import "./globals.css";
 import "./home.css";
 import "./site.css";
+import "./account-ui.css";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],

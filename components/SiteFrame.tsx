@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import type { PublicCategory } from "@/lib/storefrontCatalog";
 import { useStore } from "@/components/StoreProvider";
-import { StorefrontLocation, StorefrontSearch } from "@/components/StorefrontParts";
+import { StorefrontSearch } from "@/components/StorefrontParts";
+import { StorefrontLocation } from "@/components/StorefrontLocation";
 import { StorefrontAccount, type AccountNotice } from "@/components/StorefrontAccount";
 import { CmsLogo, CmsSections, useWebsiteCms } from "@/components/WebsiteCms";
 import { SiteLogo } from "@/components/SiteLogo";

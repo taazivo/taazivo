@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Headphones, Leaf, Mail, MapPin, Phone } from "lucide-react";
 import { SiteLogo } from "@/components/SiteLogo";
 import { ContactForm } from "./ContactForm";
+import { validPin } from "@/lib/orderModel";
 import "../company.css";
 
 export const metadata: Metadata = {
@@ -13,11 +14,13 @@ const topics: Record<string, string> = {
   careers: "Careers enquiry",
   replacement: "Replace an item",
   returns: "Refund or return",
+  "delivery-waitlist": "Join the delivery waitlist",
 };
 
-export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string | string[] }> }) {
-  const { topic } = await searchParams;
-  const subject = typeof topic === "string" && Object.hasOwn(topics, topic) ? topics[topic] : "";
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ topic?: string | string[]; pin?: string | string[] }> }) {
+  const { topic, pin } = await searchParams;
+  const selectedTopic = typeof topic === "string" && Object.hasOwn(topics, topic) ? topics[topic] : "";
+  const subject = topic === "delivery-waitlist" && typeof pin === "string" && validPin(pin) ? `${selectedTopic} (PIN ${pin})` : selectedTopic;
 
   return <main className="taazivo-home company-page contact-page">
     <section className="company-hero company-contact-hero" aria-labelledby="contact-title">
