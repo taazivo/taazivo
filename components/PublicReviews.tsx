@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Star } from "lucide-react";
 import { ResponsiveCarousel } from "./ResponsiveCarousel";
 import { Phase6Form } from "./Phase6Form";
@@ -19,7 +18,7 @@ export function PublicReviews({ product, variant = "home" }: { product?: string;
   }, [product]);
   if (reviews === null) return <p role="status">Loading reviews…</p>;
   if (reviews === "error") return <p role="status">Reviews are temporarily unavailable.</p>;
-  if (!reviews.count) return <div className="product-panel product-review-empty"><strong>No verified reviews yet</strong> <Link href="/account/orders">Review a delivered order</Link></div>;
+  if (!reviews.count) return <div className="product-panel product-review-empty"><strong>No customer reviews yet</strong></div>;
   const track = variant === "farm" ? "farm-card-grid farm-three" : "home-reviews";
   return <>
     <p><strong>{reviews.average}/5</strong> from {reviews.count} verified {reviews.count === 1 ? "review" : "reviews"}</p>

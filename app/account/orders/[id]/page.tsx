@@ -2,9 +2,7 @@ import QRCode from "qrcode";
 import { indiaDateTime } from "@/lib/adminTime";
 import { PaymentOptions } from "@/app/checkout/PaymentOptions";
 import { CancelOrderButton } from "./CancelOrderButton";
-import { Phase6Form } from "@/components/Phase6Form";
 import { OrderProgress } from "@/components/OrderProgress";
-import { submitReview } from "@/app/phase6Actions";
 import Link from "next/link";
 import { notFound,redirect } from "next/navigation";
 import { isCmsId } from "@/lib/cmsModel";
@@ -56,16 +54,5 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
     {waiting && (upiUri ? <PaymentOptions uri={attempt.app_enabled ? upiUri : ""} qr={qr}
       id={attempt.merchant_id} order={id} deadline={indiaDateTime(attempt.expires_at)} /> : <p role="status">
       {payment?.error ? "Payment details are temporarily unavailable." : "The payment deadline has passed. If you already paid, contact support with your bank reference."}</p>)}
-    {["delivered", "replacement_requested"].includes(order.status) && <section className="profile-card">
-      <h2>Write a verified review</h2>
-      <Phase6Form className="phase-fields" action={submitReview.bind(null, id)} label="Submit review">
-        <label>Review<select name="product"><option value="">Overall shopping experience</option>
-          {[...new Map(order.items?.map((item) => [item.product_slug, item.product_name])).entries()].map(([slug, name]) =>
-            <option key={slug} value={slug}>{name}</option>)}
-        </select></label>
-        <label>Rating<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}</select></label>
-        <label>Review<textarea name="message" minLength={5} maxLength={1400} required rows={3} /></label>
-      </Phase6Form>
-    </section>}
   </main>;
 }
