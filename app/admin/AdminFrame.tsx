@@ -46,6 +46,7 @@ export function AdminFrame({ children, email, role, notices }: {
       { href: "/admin/website/home", title: "Visual editor", group: "Online store", Icon: FilePenLine },
       { href: "/admin/website/navigation", title: "Navigation", group: "Online store", Icon: Map },
       { href: "/admin/website/footer", title: "Footer", group: "Online store", Icon: Settings2 },
+      { href: "/admin/website/theme", title: "Theme & SEO", group: "Online store", Icon: Settings2 },
       { href: "/admin/website/publishing", title: "Publishing", group: "Online store", Icon: History },
       { href: "/admin/blog", title: "Blog", group: "Online store", Icon: BookOpen },
       { href: "/admin/website/media", title: "Media library", group: "Online store", Icon: Images },
@@ -68,6 +69,7 @@ export function AdminFrame({ children, email, role, notices }: {
     ...(canManageOrders(role) ? [{ href: "/admin/reports", title: "Analytics", group: "Business", Icon: ChartNoAxesCombined }] : []),
     ...(canManageSupport(role) ? [{ href: "/admin/support", title: "Customer support", group: "Business", Icon: Headset }] : []),
     ...(canModerateReviews(role) ? [{ href: "/admin/reviews", title: "Reviews", group: "Business", Icon: Star }] : []),
+    { href: "/admin/team/tasks", title: "Team tasks", group: "Business", Icon: ClipboardList },
     { href: "/admin/notifications", title: "Notifications", group: "Business", Icon: Bell },
     ...(canReadCatalog(role) ? [
       { href: "/admin/catalog", title: "Catalog status", group: "Product & pricing", Icon: Boxes },

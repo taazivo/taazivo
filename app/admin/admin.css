@@ -502,3 +502,22 @@
 .admin-pricing-workspace { margin-top: 14px; gap: 0; }
 #pricing-schedule { scroll-margin-top: calc(var(--admin-toolbar-height) + 10px); margin-block: 8px 13px; }
 .admin-root input.admin-visually-hidden { inset-inline-start: 0; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; }
+
+.admin-task-tabs { margin-top: 16px; }
+.admin-task-tabs button[aria-pressed="true"] { background: var(--admin-tint); color: var(--admin-green); border-color: var(--admin-green); }
+.admin-task-status { color: var(--admin-green, #165740); background: #f3f8f2; border: 1px solid #c7d6c7; border-radius: 8px; padding: 7px 9px; font: inherit; }
+.admin-task-form { display: grid; gap: 12px; padding-top: 12px; }
+
+.admin-theme-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+.admin-theme-settings, .admin-theme-preview { display: grid; align-content: start; gap: 14px; padding: 20px; min-width: 0; }
+.admin-theme-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-theme-preview .admin-theme-actions > button { flex: 1; }
+.admin-theme-preview button[aria-pressed="true"] { background: var(--admin-tint); color: var(--admin-green); }
+.admin-theme-image { display: block; width: min(220px, 100%); aspect-ratio: 1.91; object-fit: cover; border-radius: 8px; margin-block: 8px; }
+@media (max-width: 1000px) { .admin-theme-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.admin-coverage { margin-block: 16px; display: grid; gap: 10px; }
+.admin-coverage-result { background: var(--admin-tint); padding: 10px 12px; border-radius: 8px; }
+.admin-coverage-rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+
+.admin-blog-preview { align-self: start; }

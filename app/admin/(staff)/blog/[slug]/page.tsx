@@ -6,6 +6,7 @@ import { cmsMediaPath } from "@/lib/cmsModel";
 import { readCmsMedia } from "@/lib/cmsData";
 import { storefrontMedia } from "@/lib/storefrontMedia";
 import type { BlogPost } from "@/lib/blogArticles";
+import { BlogPreview } from "../../../BlogPreview";
 import { BlogEditor } from "../../../BlogEditor";
 
 export const metadata = { title: "Edit blog article" };
@@ -14,7 +15,7 @@ export default async function EditBlog({ params }: { params: Promise<{ slug: str
   if (!canEditWebsite(role)) notFound();
   const { slug } = await params;
   const [article, allArticles, uploads] = await Promise.all([
-    slug === "new" ? null : auth.from("taazivo_blog_posts").select("*").eq("slug", slug).maybeSingle<BlogPost>(),
+    slug === "new" ? null : auth.from("taazivo_blog_posts").select("*").eq("slug", slug).maybeSingle<BlogPost & { updated_at?: string }>(),
     auth.from("taazivo_blog_posts").select("slug,title").order("title").limit(250).returns<Pick<BlogPost, "slug" | "title">[]>(),
     readCmsMedia(auth),
   ]);
@@ -29,6 +30,9 @@ export default async function EditBlog({ params }: { params: Promise<{ slug: str
     <div className="admin-page-heading"><div><h1>{article?.data?.title ?? "New article"}</h1></div>
       <Link className="admin-link-button" href="/admin/website/media">Media library</Link>
     </div>
-    <section className="admin-card"><BlogEditor post={article?.data ?? null} articles={allArticles.data ?? []} images={images} /></section>
+    <div className="admin-theme-grid">
+      <section className="admin-card"><BlogEditor post={article?.data ?? null} articles={allArticles.data ?? []} images={images} /></section>
+      <BlogPreview slug={article?.data?.slug} updatedAt={article?.data?.updated_at} />
+    </div>
   </>;
 }

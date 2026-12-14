@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Libre_Baskerville } from "next/font/google";
+import { defaultSiteDescription, defaultSiteTitle } from "@/lib/siteTheme";
+import { cmsImageUrl } from "@/lib/cmsModel";
 import { readLiveCms } from "@/lib/cmsData";
 import { RootFrame } from "@/components/RootFrame";
 import "./globals.css";
@@ -21,10 +23,23 @@ const libreBaskerville = Libre_Baskerville({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Taazivo — Fresh Produce, Delivered Tomorrow",
-  description: "Fresh fruits and vegetables at fair, market-linked prices with next-day delivery.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { documents } = await readLiveCms();
+  const document = documents.theme;
+  const title = document?.theme?.title || defaultSiteTitle;
+  const description = document?.theme?.description || defaultSiteDescription;
+  const reference = document?.assets["social-preview"];
+  const image = reference && cmsImageUrl(reference);
+  if (!image) return { title, description };
+  const images = [image];
+  return {
+    title, description,
+    metadataBase: new URL(process.env.TAAZIVO_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")),
+    openGraph: { title, description, images },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
+}
 
 export const revalidate = 60;
 

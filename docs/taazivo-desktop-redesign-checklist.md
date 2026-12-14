@@ -10,6 +10,13 @@ The 75-page reference was rendered and reviewed page by page. The table maps eac
 - Team setup grants existing roles to email-confirmed accounts. Suspending a staff member revokes the staff role and preserves their staff profile and audit entries. Existing role permissions are enforced by the application and PostgreSQL. Global search queries only the workspaces allowed for that role.
 - Operations, checkout, billing, packing, support and reviews continue to use their existing records and actions. Shared styling was updated across these workspaces. Dedicated layouts and missing features are listed per screen.
 
+## Follow-up implementation
+
+- Service Area Manager shows configured PIN and locality coverage, fees and capacity. The address test calls the same eligibility endpoint as the storefront. Map boundaries and live GPS are out of scope per the owner.
+- Team Tasks supports manual assignment to active staff, IST deadlines, priority, status filters, paging and CSV export. Assigned staff can update their own tasks. Delivery agents can update open tasks on their delivery screen. Team profiles show recent access and task activity.
+- Website Studio now includes Theme & SEO, with storefront typography, primary button colors and radius, default metadata, a social image and desktop/mobile previews of the actual Shop page. Drafts use existing CMS revisions, and changes take effect after publication.
+- Blog editors can preview a saved article in its real storefront layout. Access to the preview is restricted to website editors.
+
 ## Database and verification
 
 | Item | Result |
@@ -23,9 +30,11 @@ The 75-page reference was rendered and reviewed page by page. The table maps eac
 | JavaScript regression | Three tests passed for workspace routing, slug handling and catalog filtering. |
 | Responsive browser checks | Overview, products, add-product and CMS editor passed horizontal-overflow checks at 390, 768, 1280, 1440, 1600 and 1920px. |
 | Browser interactions | Catalog search, checkbox sizing, product slug and upload retry, media selection, unsaved CMS updates, undo/redo, comparison view and preview permissions verified with sample data. |
-| Hosted status | All redesign changes and the three new migrations are local. Live deployment, hosted migration execution and SMTP invitation tests are pending. |
+| `20261215000000_admin_team_tasks.sql` | Applied in isolated PGlite. The task suite verifies assignment retries, version conflicts, assignee visibility and guest/staff access boundaries. |
+| Follow-up verification | Nine SQL suites, three JavaScript tests, TypeScript and the isolated production build passed. Local Chrome verified task assignment and status, PIN coverage, saved theme draft, Shop preview, published comparison, mobile overflow and private blog preview access. |
+| Hosted status | The redesign branch has four new migrations. Hosted migration execution, live deployment and SMTP invitation tests are pending. |
 
-The main outstanding work includes mapped delivery boundaries and address-coordinate verification, staff invitations, editable multi-module permissions, persistent team tasks, site-wide theme controls and page-specific redesigns for the operational screens marked below.
+The main outstanding work includes staff invitations, editable multi-module permissions, automatic task assignment and page-specific redesigns for the operational screens marked below.
 
 ## Page-by-page checklist
 
@@ -49,8 +58,8 @@ The main outstanding work includes mapped delivery boundaries and address-coordi
 | 16 | Orders | `/admin/orders` | Search, date/payment/zone filters, CSV and bulk status actions | Shared spacing, table cells and status chips | Existing more granular order tabs retained | Shared styling | Captured at 1440 × 960 |
 | 17 | Order detail | `/admin/orders/[id]` | Stored address and price, order progress, agent, status history and notes | Shared detail cards, form controls and status presentation | Card arrangement remains close to original workflow | Shared styling | Captured at 1440 × 960 |
 | 18 | Area-wise orders | `/admin/area-orders` | Area list, delivery dates and assignments | Shared compact shell and tables | Dedicated area layout pending | Shared styling | Captured at 1440 × 960 |
-| 19 | Service area manager | `/admin/delivery-zones` | Delivery zones, independently configured PIN/locality rules, fees and capacity | Shared forms | Geographical discovery and manual polygons require confirmed boundary data and address-coordinate support | Partial | Captured at 1440 × 960 |
-| 20 | Delivery coverage | `/admin/delivery-zones/[id]` | Stored rules and service test inputs | Shared controls | Map boundary preview and point-in-polygon checkout are pending | Partial | Captured at 1440 × 960 |
+| 19 | Service area manager | `/admin/delivery-zones` | Delivery zones, PIN/locality rules, fees and capacity | Coverage counts, rules list and address test | Geographic discovery and polygons excluded by owner | Redesigned | Follow-up Chrome with sample data |
+| 20 | Delivery coverage | `/admin/delivery-zones/[id]` | Stored rules and the storefront eligibility test | Zone form and address test | Map boundary preview and point-in-polygon checkout excluded by owner | Redesigned | Shared test verified via Service Area Manager |
 | 21 | Delivery batches | `/admin/delivery-batches` | Batch filters, cutoff, locking and counts | Shared tables/forms | Dedicated batch layout pending | Shared styling | Captured at 1440 × 960 |
 | 22 | Batch detail | `/admin/delivery-batches/[id]` | Batch order detail, required packs, print and status | Shared tables/cards | Dedicated batch layout pending | Shared styling | Captured at 1440 × 960 |
 | 23 | Procurement | `/admin/procurement` | Demand, quantities, purchase balance, costs, wastage and CSV | Shared tables with compact controls | Dedicated procurement layout pending | Shared styling | Captured at 1440 × 960 |
@@ -59,7 +68,7 @@ The main outstanding work includes mapped delivery boundaries and address-coordi
 | 26 | Stock detail | `/admin/inventory?variant=[id]` | Inventory counts, movement actions and stock history | Shared forms and tables | Uses in-page form and movements | Shared styling | Captured at 1440 × 960 |
 | 27 | Packing queue | `/admin/packing` | Orders by date and zone | Shared table styling | Dedicated queue layout pending | Shared styling | Captured at 1440 × 960 |
 | 28 | Packing checklist | `/admin/packing?order=[id]` | Packed quantity, QA, shortage approvals and label | Shared controls | Dedicated checklist layout pending | Shared styling | Captured at 1440 × 960 |
-| 29 | Dispatch and delivery tracker | `/admin/dispatch` | Assignments, sequence, hand-off and delivery progress | Shared tables and filters | Live GPS needs a configured tracking provider and consent | Partial | Captured at 1440 × 960 |
+| 29 | Dispatch and delivery tracker | `/admin/dispatch` | Assignments, sequence, hand-off and delivery progress | Shared tables and filters | Live GPS excluded by owner | Partial | Captured at 1440 × 960 |
 | 30 | Delivery agent management | `/admin/dispatch` | Roster, agent availability and assigned zones | Shared form controls | Roster remains in dispatch; dedicated view pending | Shared styling | Captured at 1440 × 960 |
 | 31 | Area demand | `/admin/area-demand` | Unserved PIN enquiries and locality demand | Shared tables and status chips | Dedicated demand layout pending | Shared styling | Captured at 1440 × 960 |
 | 32 | Customers | `/admin/customers` | Customer history and area derived from authorized orders | Shared table and metrics | Dedicated directory layout pending | Shared styling | Captured at 1440 × 960 |
@@ -74,8 +83,8 @@ The main outstanding work includes mapped delivery boundaries and address-coordi
 | 41 | Team and permissions | `/admin/team` | Owner-only staff directory and profile status | New table for role, employee and access status | Team migration required | Added | Captured at 1440 × 960 |
 | 42 | Add team member | `/admin/team/new` | Grant staff role to a confirmed account | New owner-only staff form with validated data | Invite/resend requires email activation integration | Partial | Captured at 1440 × 960 |
 | 43 | Roles and custom permissions | `/admin/team/[id]` | Existing role mappings, DB enforcement and suspension | Owner can change existing staff role and suspend access | Editable grant templates and multiple module permissions require coordinated RLS migration across existing policies | Partial | Related screen captured on p. 44 |
-| 44 | Employee profile | `/admin/team/[id]` | Name, code, email, mobile, role and account status | New staff profile and owner-only editing | No profile activity timeline; role changes appear in the existing admin audit store | Partial | Captured at 1440 × 960 |
-| 45 | Team tasks | — | Operations priorities computed from existing workflow | Manual assignment and task history pending | No persisted task model or event deduplication baseline | Pending | Reference reviewed |
+| 44 | Employee profile | `/admin/team/[id]` | Name, code, email, mobile, role and account status | Owner-only editing and recent staff activity | Latest 20 matching events | Redesigned | Captured at 1440 × 960 |
+| 45 | Team tasks | `/admin/team/tasks` | Manual assignment, status, priority, due date, CSV and task history | Dedicated metrics, filters, table and assignment dialog | Automatic operational task generation pending | Partial | Follow-up Chrome and SQL with sample data |
 | 46 | Business settings | `/admin/settings` | Versioned cutoff setting and audit | Shared form styling and existing confirmation | Other PDF organization settings deferred | Partial | Captured at 1440 × 960 |
 | 47 | Website CMS overview | `/admin/website` | Real published preview and draft/media counts | Separate CMS sidebar and visual editor access | Sample reference counts are replaced by actual counts | Redesigned | Captured at 1440 × 960 |
 | 48 | Pages and templates | `/admin/website#cms-pages` | Catalog of editable pages and templates | Image rows, published/draft status and direct edit links | Pages live within overview | Redesigned | Reference reviewed, local capture pending |
@@ -91,10 +100,10 @@ The main outstanding work includes mapped delivery boundaries and address-coordi
 | 58 | Media library | `/admin/website/media` | Uploaded and bundled assets, search and protection from archiving published assets | Shared workspace layout and linked reusable picker | Distinct full-screen mock styling partially carried forward | Partial | Captured at 1440 × 960 |
 | 59 | Upload and manage image | `/admin/website/media` and `editor right panel` | Batch WebP processing, alt text, collection and archive | Inline editor file replacement and preview, reused storage | Pending/finished feedback is shown without per-byte transport progress | Partial | Captured at 1440 × 960 |
 | 60 | Blog articles | `/admin/blog` | Published/scheduled/draft article list | Separate CMS nav and shared styles | Dedicated list table pending | Shared styling | Captured at 1440 × 960 |
-| 61 | Article editor | `/admin/blog/[slug]` | Content blocks, SEO, related articles and schedule | Reused searchable image picker | Full article draft storefront preview and editor parity pending | Partial | Captured at 1440 × 960 |
+| 61 | Article editor | `/admin/blog/[slug]` | Content blocks, SEO, related articles and schedule | Searchable image picker and authenticated desktop/mobile storefront preview | Preview uses the last saved draft | Redesigned | Follow-up Chrome with sample data |
 | 62 | Navigation | `/admin/website/navigation` | Editable navbar and mobile dock links and assets | Three-panel editor and authorized preview | Reordering default link groups pending | Partial | Captured at 1440 × 960 |
 | 63 | Footer | `/admin/website/footer` | Editable logo, description and footer links | Three-panel editor and footer highlighting | Structure remains fixed to the approved storefront footer | Partial | Captured at 1440 × 960 |
-| 64 | Theme and SEO | Catalog SEO tabs and supported CMS section settings | Per-product/category SEO and section tone/spacing | Supported styles shown in actual editor | Global font, palette and site-wide SEO editor pending | Partial | Reference reviewed, local capture pending |
+| 64 | Theme and SEO | `/admin/website/theme` | Theme presets, default SEO metadata and social image | Edit side by side with the actual Shop page, compare with published settings | Restricted color and typography presets | Redesigned | Follow-up Chrome with desktop and mobile preview |
 | 65 | Publishing history | `/admin/website/publishing` | Previously stored CMS revisions | New history list and link to per-page restoration | Latest 100 events shown | Added | Captured at 1440 × 960 |
 | 66 | Order invoice | `/admin/orders/[id]?print=invoice` | Printable order details using stored totals | Shared document styling | Existing browser print workflow | Shared styling | Captured at 1440 × 960 |
 | 67 | Packing slip and label | Order invoice route with print=packing and packing label query | Printable slips and labels | Shared document styles | Dedicated PDF typography and paper-size presets pending | Shared styling | Captured at 1440 × 960 |

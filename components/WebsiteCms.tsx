@@ -82,10 +82,11 @@ export function WebsiteCmsProvider({ published, children }: { published: LiveCms
     documents: { ...published.documents, [draft.key]: draft.document },
     media: { ...published.media, ...draft.media },
   } : published;
+  const theme = cms.documents.theme?.theme;
   return <CmsContext.Provider value={cms}>
     <Suspense fallback={null}><CmsPreviewRequest setPreview={setPreview} /></Suspense>
     {current && <p className="cms-preview-status" role="status">{current.message}</p>}
-    {children}
+    <div className="site-theme" data-color={theme?.color} data-heading={theme?.heading} data-body={theme?.body} data-radius={theme?.radius}>{children}</div>
   </CmsContext.Provider>;
 }
 
