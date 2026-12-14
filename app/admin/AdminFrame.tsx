@@ -8,11 +8,14 @@ import { SiteLogo } from "@/components/SiteLogo";
 import { adminRoles, canEditWebsite, canManageSettings, canManageOrders, canManageProcurement, canPackOrders, canReadCatalog, canManageFinance, canManageSupport, canModerateReviews, type AdminRole } from "@/lib/adminPermissions";
 import type { Notice } from "@/lib/phase6";
 import { AdminSignOut } from "./AdminForms";
+import { adminWorkspace } from "@/lib/adminRedesign";
 
 export function AdminFrame({ children, email, role, notices }: {
   children: ReactNode; email: string; role: AdminRole; notices: Notice[];
 }) {
   const path = usePathname();
+  const workspace = adminWorkspace(path);
+  const website = workspace === "website";
   const [compact, setCompact] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -38,26 +41,36 @@ export function AdminFrame({ children, email, role, notices }: {
   }, [mobileOpen]);
   const routes = [
     ...(canEditWebsite(role) ? [
-      { href: "/admin/website", title: "Website CMS", group: "Online store", Icon: FilePenLine },
+      { href: "/admin/website", title: "CMS overview", group: "Online store", Icon: LayoutDashboard },
+      { href: "/admin/website#cms-pages", title: "Pages", group: "Online store", Icon: LayoutGrid },
+      { href: "/admin/website/home", title: "Visual editor", group: "Online store", Icon: FilePenLine },
+      { href: "/admin/website/navigation", title: "Navigation", group: "Online store", Icon: Map },
+      { href: "/admin/website/footer", title: "Footer", group: "Online store", Icon: Settings2 },
+      { href: "/admin/website/theme", title: "Theme & SEO", group: "Online store", Icon: Settings2 },
+      { href: "/admin/website/publishing", title: "Publishing", group: "Online store", Icon: History },
       { href: "/admin/blog", title: "Blog", group: "Online store", Icon: BookOpen },
       { href: "/admin/website/media", title: "Media library", group: "Online store", Icon: Images },
     ] : []),
     { href: "/admin", title: "Overview", group: "Business & operations", Icon: LayoutDashboard },
-    ...(canManageSettings(role) ? [{ href: "/admin/settings", title: "Business settings", group: "Business & operations", Icon: Settings2 }] : []),
+    ...(canManageSettings(role) ? [
+      { href: "/admin/team", title: "Team", group: "Business", Icon: UsersRound },
+      { href: "/admin/settings", title: "Settings", group: "Business", Icon: Settings2 },
+    ] : []),
     ...(canManageOrders(role) ? [
       { href: "/admin/orders", title: "Orders", group: "Business & operations", Icon: ShoppingBasket },
       { href: "/admin/customers", title: "Customers", group: "Business & operations", Icon: UsersRound },
-      { href: "/admin/fulfillment", title: "Daily operations", group: "Fulfillment", Icon: ClipboardList },
+      { href: "/admin/fulfillment", title: "Daily operations", group: "Business & operations", Icon: ClipboardList },
       { href: "/admin/area-orders", title: "Area-wise orders", group: "Fulfillment", Icon: Map },
       { href: "/admin/delivery-zones", title: "Delivery zones", group: "Fulfillment", Icon: MapPin },
       { href: "/admin/delivery-batches", title: "Delivery batches", group: "Fulfillment", Icon: Truck },
     ] : []),
     ...(canManageSettings(role) ? [{ href: "/admin/area-demand", title: "Area demand", group: "Fulfillment", Icon: MapPin }] : []),
-    ...(canManageFinance(role) ? [{ href: "/admin/payments", title: "Payments", group: "Business & operations", Icon: CircleDollarSign }] : []),
-    ...(canManageOrders(role) ? [{ href: "/admin/reports", title: "Reports", group: "Business & operations", Icon: ChartNoAxesCombined }] : []),
-    ...(canManageSupport(role) ? [{ href: "/admin/support", title: "Customer support", group: "Customer service", Icon: Headset }] : []),
-    ...(canModerateReviews(role) ? [{ href: "/admin/reviews", title: "Reviews", group: "Customer service", Icon: Star }] : []),
-    { href: "/admin/notifications", title: "Notifications", group: "Business & operations", Icon: Bell },
+    ...(canManageFinance(role) ? [{ href: "/admin/payments", title: "Finances", group: "Business", Icon: CircleDollarSign }] : []),
+    ...(canManageOrders(role) ? [{ href: "/admin/reports", title: "Analytics", group: "Business", Icon: ChartNoAxesCombined }] : []),
+    ...(canManageSupport(role) ? [{ href: "/admin/support", title: "Customer support", group: "Business", Icon: Headset }] : []),
+    ...(canModerateReviews(role) ? [{ href: "/admin/reviews", title: "Reviews", group: "Business", Icon: Star }] : []),
+    { href: "/admin/team/tasks", title: "Team tasks", group: "Business", Icon: ClipboardList },
+    { href: "/admin/notifications", title: "Notifications", group: "Business", Icon: Bell },
     ...(canReadCatalog(role) ? [
       { href: "/admin/catalog", title: "Catalog status", group: "Product & pricing", Icon: Boxes },
       { href: "/admin/products", title: "Products", group: "Product & pricing", Icon: Tags },
@@ -67,24 +80,42 @@ export function AdminFrame({ children, email, role, notices }: {
     ] : []),
     ...(canManageProcurement(role) ? [
       { href: "/admin/procurement", title: "Procurement", group: "Fulfillment", Icon: ClipboardList },
-      { href: "/admin/inventory", title: "Inventory", group: "Fulfillment", Icon: Warehouse },
+      { href: "/admin/inventory", title: "Inventory", group: "Product & pricing", Icon: Warehouse },
     ] : []),
     ...(canPackOrders(role) ? [{ href: "/admin/packing", title: "Packing", group: "Fulfillment", Icon: PackageCheck }] : []),
     ...(canManageOrders(role) ? [{ href: "/admin/dispatch", title: "Dispatch", group: "Fulfillment", Icon: Truck }] : []),
   ];
-  const groups = ["Business & operations", "Product & pricing", "Fulfillment", "Customer service", "Online store"];
+  const groups = website ? ["Online store"] : ["Business & operations", "Product & pricing", "Fulfillment", "Business"];
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !mobileOpen) {
+        event.preventDefault();
+        setQuery("");
+        if (!search.current?.open) search.current?.showModal();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [mobileOpen]);
   const unread = notices.filter((notice) => notice.unread);
   const visibleResults = routes.filter((route) => `${route.title} ${route.group}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const active = routes.find((route) => route.href === path) ?? routes.find((route) => route.href !== "/admin" && path.startsWith(route.href + "/"));
+  const active = routes.find((route) => route.href === path) ?? (
+    path.startsWith("/admin/website/") ? routes.find((route) => route.href === "/admin/website/home")
+      : routes.find((route) => route.href !== "/admin" && path.startsWith(route.href + "/")));
 
   return <div className={compact ? "admin-frame is-compact" : "admin-frame"}>
     <a className="admin-skip" href="#admin-main" inert={mobileOpen}>Skip to content</a>
     {mobileOpen && <button type="button" className="admin-scrim" aria-label="Close sidebar" tabIndex={-1} onClick={() => { setMobileOpen(false); mobileToggle.current?.focus(); }} />}
     <aside ref={sidebar} className={mobileOpen ? "admin-sidebar is-open" : "admin-sidebar"} id="admin-sidebar">
-      <Link className="admin-brand" href="/admin" aria-label="Taazivo admin overview" onClick={() => setMobileOpen(false)}><SiteLogo /></Link>
-      <nav aria-label="Admin workspaces">
+      <Link className="admin-brand" href={website ? "/admin/website" : "/admin"} aria-label="Taazivo admin overview" onClick={() => setMobileOpen(false)}><SiteLogo /></Link>
+      <p className="admin-workspace-label">{website ? "Website CMS" : "Business Management"}</p>
+      <nav aria-label={website ? "Website CMS navigation" : "Business management navigation"}>
         {groups.map((group) => {
           const links = routes.filter((route) => route.group === group);
+          if (!website && group === "Business & operations") links.sort((left, right) => {
+            const order = ["Overview", "Daily operations", "Orders", "Customers"];
+            return order.indexOf(left.title) - order.indexOf(right.title);
+          });
           if (!links.length) return null;
           return <div className="admin-nav-group" key={group}>
             <h2>{group}</h2>
@@ -95,7 +126,10 @@ export function AdminFrame({ children, email, role, notices }: {
           </div>;
         })}
       </nav>
-      <Link href="/" className="admin-store-link" aria-label="Open the storefront"><span>Open storefront</span><span aria-hidden="true">↗</span></Link>
+      {canEditWebsite(role) && <Link href={website ? "/admin" : "/admin/website"} onClick={() => setMobileOpen(false)}
+        className="admin-store-link admin-workspace-switch" aria-label={website ? "Back to business" : "Switch to Website CMS"}>
+        <FilePenLine aria-hidden="true" /><span>{website ? "Back to business" : "Website CMS"}</span><span aria-hidden="true">↗</span>
+      </Link>}
     </aside>
 
     <div className="admin-workspace">
@@ -108,11 +142,11 @@ export function AdminFrame({ children, email, role, notices }: {
           {compact ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
         </button>
         <nav aria-label="Breadcrumb" className="admin-breadcrumb" inert={mobileOpen}>
-          <Link href="/admin">Admin</Link><span aria-hidden="true">/</span><span aria-current="page">{active?.title ?? "Workspace"}</span>
+          <Link href={website ? "/admin/website" : "/admin"}>{website ? "Website CMS" : "Business"}</Link><span aria-hidden="true">/</span><span aria-current="page">{active?.title ?? "Workspace"}</span>
         </nav>
         <div className="admin-toolbar-actions" inert={mobileOpen}>
           <button type="button" className="admin-search-trigger" aria-label="Search workspaces" onClick={() => { setQuery(""); search.current?.showModal(); }}>
-            <Search aria-hidden="true" /><span>Search workspaces…</span>
+            <Search aria-hidden="true" /><span>Search workspaces…</span><kbd aria-hidden="true">Ctrl K</kbd>
           </button>
           <Link className="admin-toolbar-store admin-secondary" href="/">View store <span aria-hidden="true">↗</span></Link>
           <details className="admin-dropdown" name="admin-toolbar-panel">
@@ -144,7 +178,10 @@ export function AdminFrame({ children, email, role, notices }: {
         <h2 id="admin-search-title">Search workspaces</h2>
         <button type="button" className="admin-icon-button" aria-label="Close search" onClick={() => search.current?.close()}><X aria-hidden="true" /></button>
       </div>
-      <label>Workspace name<input autoFocus name="workspace" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <form action="/admin/search" className="catalog-admin-toolbar">
+        <label>Search<input autoFocus name="q" type="search" minLength={2} maxLength={80} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <button className="admin-primary" disabled={query.trim().length < 2}>Search records</button>
+      </form>
       {visibleResults.length ? <ul>{visibleResults.map(({ href, title, group, Icon }) => <li key={href}>
         <Link onClick={() => search.current?.close()} href={href}><Icon aria-hidden="true" /><span>{title}<small>{group}</small></span></Link>
       </li>)}</ul> : <p role="status">No workspaces match your search.</p>}

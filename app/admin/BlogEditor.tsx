@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Phase6Form } from "@/components/Phase6Form";
 import { blogCategories, type BlogBlock, type BlogPost } from "@/lib/blogArticles";
+import { MediaPicker } from "./MediaPicker";
 import { saveBlog } from "./phase6Actions";
 
 const blockLabels = { h2: "Heading", p: "Paragraph", ul: "Bulleted list", quote: "Quote" };
@@ -30,10 +31,10 @@ export function BlogEditor({ post, images, articles }: {
       <label>Category<select name="category" defaultValue={post?.category}>{blogCategories.map((category) => <option key={category}>{category}</option>)}</select></label>
       <label>Author<input name="author" maxLength={100} required defaultValue={post?.author ?? "Taazivo"} /></label>
     </div>
-    <label>Featured image<select name="image" required value={image} onChange={(event) => setImage(event.target.value)}>
-      {image && !images.some(({ path }) => path === image) && <option value={image}>{image}</option>}
-      {images.map(({ path, label }) => <option key={path} value={path}>{label}</option>)}
-    </select></label>
+    <input type="hidden" name="image" value={image} />
+    <div className="cms-controls"><b>Featured image</b>
+      <MediaPicker images={images.map(({ path, label }) => ({ value: path, src: path, title: label, collection: "Blog" }))}
+        onSelect={({ value }) => setImage(value)} /></div>
     {image && <img className="phase-blog-preview" src={image} alt="" />}
     <label>Image description<input name="alt" required maxLength={200} defaultValue={post?.alt} /></label>
     <label>Excerpt<textarea name="description" required maxLength={500} rows={2} defaultValue={post?.description} /></label>

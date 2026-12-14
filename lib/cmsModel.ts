@@ -1,3 +1,4 @@
+import { normalizeSiteTheme } from "./siteTheme";
 import { CATALOG_CATEGORIES } from "./catalogData";
 import { isStorefrontAsset } from "./storefrontMedia";
 
@@ -22,6 +23,7 @@ export const cmsPages = [
 export const cmsDocuments = [
   ...cmsPages, { key: "navigation", title: "Navbar & mobile navigation", path: "/" },
   { key: "footer", title: "Footer", path: "/" },
+  { key: "theme", title: "Theme & SEO", path: "/shop" },
 ] as const;
 
 export const navFields = [
@@ -60,6 +62,7 @@ export type CmsDocument = {
   hero: CmsHero; sections: CmsSection[]; assets: Record<string, CmsImageRef>;
   slots: Record<string, CmsLink>; logo?: CmsImageRef; description: string; copyright: string;
   featuredProducts: string[]; featuredCategories: string[];
+  theme?: ReturnType<typeof normalizeSiteTheme>;
 };
 export type CmsMedia = {
   id: string; alt_text: string; file_name: string; collection: string;
@@ -152,6 +155,7 @@ export function normalizeCms(value: unknown): CmsDocument {
       primary: link(hero.primary), secondary: link(hero.secondary), desktop: image(hero.desktop), mobile: image(hero.mobile),
     },
     sections, slots, assets, logo: image(root.logo), description: text(root.description, 400), copyright: text(root.copyright, 160),
+    theme: root.theme ? normalizeSiteTheme(root.theme) : undefined,
     featuredProducts: slugs(root.featuredProducts), featuredCategories: slugs(root.featuredCategories),
   };
 }

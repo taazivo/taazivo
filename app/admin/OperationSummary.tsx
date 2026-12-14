@@ -45,8 +45,8 @@ export function DeliveryAreas({ operations, zones, day }: {
     </ul>;
 }
 
-export function CollectionTrend({ days }: { days: { label: string; amount: number }[] }) {
-  if (!days.some(({ amount }) => amount > 0)) return <p>No payments collected in the last 7 days.</p>;
+export function CollectionTrend({ days, emptyText = "No payments collected in the last 7 days." }: { days: { label: string; amount: number }[]; emptyText?: string }) {
+  if (!days.some(({ amount }) => amount > 0)) return <p>{emptyText}</p>;
   const max = Math.max(...days.map(({ amount }) => amount));
   const x = (i: number) => 18 + i * 54;
   const y = (amount: number) => 102 - amount / max * 91;

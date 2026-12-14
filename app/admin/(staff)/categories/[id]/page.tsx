@@ -13,6 +13,6 @@ export default async function CategoryEditorPage({ params }: { params: Promise<{
   return <>
     <Link className="cms-back" href="/admin/categories">← Categories</Link>
     <div className="admin-page-heading"><div><h1>{category?.name ?? "Add category"}</h1></div></div>
-    <CategoryForm key={id} category={category} categories={catalog.categories} />
+    <CategoryForm key={id} category={category} categories={catalog.categories} products={catalog.products} />
   </>;
 }

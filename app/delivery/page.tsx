@@ -6,6 +6,9 @@ import { canRunDeliveries } from "@/lib/adminPermissions";
 import { businessDay } from "@/lib/catalogAdmin";
 import { isoDay } from "@/lib/orderData";
 import { readDeliveryWorkspace } from "@/lib/fulfillmentData";
+import { readTeamTasks } from "@/lib/adminTeam";
+import { indiaDateTime } from "@/lib/adminTime";
+import { TaskStatus } from "@/app/admin/TeamTasks";
 import { SiteLogo } from "@/components/SiteLogo";
 import { AdminSignOut } from "@/app/admin/AdminForms";
 import { DeliveryStopCard } from "./DeliveryStopCard";
@@ -17,10 +20,14 @@ export default async function DeliveryPage({searchParams}:{searchParams:Promise<
   const {auth,role}=await requireAdmin();
   if(!canRunDeliveries(role))notFound();
   const day=isoDay((await searchParams).day)??businessDay();
-  const result=await readDeliveryWorkspace(auth,day);
+  const [result, tasks] = await Promise.all([readDeliveryWorkspace(auth,day), role === "delivery_agent" ? readTeamTasks(auth) : null]);
+  const openTasks = tasks?.filter((task) => task.status !== "completed");
   return <main className="taazivo-home fulfill-mobile">
     <header className="fulfill-mobile-top"><SiteLogo/>{role==="delivery_agent"?<AdminSignOut/>:<Link href="/admin/dispatch">Dispatch</Link>}</header>
     <h1>{role==="delivery_agent"?"My delivery route":"Delivery route"}</h1>
+    {!!openTasks?.length && <section className="fulfill-stop-card"><h2>My team tasks</h2>
+      <ul>{openTasks.map((task) => <li key={task.id}><strong>{task.title}</strong> · {indiaDateTime(task.due_at)} IST <TaskStatus task={task} /></li>)}</ul>
+    </section>}
     <form className="fulfill-route-date">
       <label>Delivery date<input name="day" type="date" defaultValue={day} required/></label><button className="home-button home-secondary">Open date</button>
     </form>

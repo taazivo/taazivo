@@ -2,7 +2,7 @@
 
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { cmsImageUrl, cmsPage, cmsPages, type CmsImageRef, type LiveCms, type CmsDocument } from "@/lib/cmsModel";
+import { cmsImageUrl, cmsPage, cmsPages, normalizeCms, type CmsImageRef, type LiveCms, type CmsDocument } from "@/lib/cmsModel";
 
 const CmsContext = createContext<LiveCms>({ documents: {}, media: {} });
 
@@ -14,6 +14,7 @@ function CmsPreviewRequest({ setPreview }: { setPreview: (preview: Preview) => v
   const params = useSearchParams();
   const key = params.get("cms-preview");
   const version = params.get("v");
+  const studio = params.get("studio") === "1";
   useEffect(() => {
     if (!key || cmsPage(key)?.path !== pathname) {
       setPreview(null);
@@ -22,6 +23,8 @@ function CmsPreviewRequest({ setPreview }: { setPreview: (preview: Preview) => v
     const controller = new AbortController();
     const query = new URLSearchParams({ key });
     if (version !== null) query.set("v", version);
+    if (studio && window.parent !== window) query.set("studio", "1");
+    let receiveDraft: ((event: MessageEvent) => void) | undefined;
     setPreview({ path: pathname, message: "Loading draft preview…" });
     fetch(`/api/website-preview?${query}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -31,12 +34,42 @@ function CmsPreviewRequest({ setPreview }: { setPreview: (preview: Preview) => v
         }
         if (!response.ok) throw new Error("Draft unavailable");
         const draft: Draft = await response.json();
-        if (!controller.signal.aborted) setPreview({ path: pathname, message: "Draft preview", draft });
+        if (controller.signal.aborted) return;
+        setPreview({ path: pathname, message: "Draft preview", draft });
+        if (query.has("studio")) {
+          const origin = window.location.origin;
+          let selected = "";
+          let highlighted: Element | null = null;
+          receiveDraft = (event) => {
+            if (event.origin !== origin || event.source !== window.parent ||
+                event.data?.type !== "taazivo:studio-draft" || event.data.key !== key) return;
+            setPreview({ path: pathname, message: "Draft preview", draft: { ...draft, document: normalizeCms(event.data.document) } });
+            const section = event.data.section;
+            if (typeof section !== "string" || selected === section) return;
+            selected = section;
+            highlighted?.removeAttribute("data-cms-highlight");
+            requestAnimationFrame(() => {
+              if (section !== selected || controller.signal.aborted) return;
+              const target = section === "hero" ? document.querySelector("main h1")?.closest("section")
+                : section === "shared" ? document.querySelector(key === "footer" ? "footer" : "header")
+                : document.getElementById(`cms-section-${section}`);
+              highlighted = target ?? null;
+              highlighted?.setAttribute("data-cms-highlight", "");
+              highlighted?.scrollIntoView({ block: "nearest" });
+            });
+          };
+          window.addEventListener("message", receiveDraft);
+          window.parent.postMessage({ type: "taazivo:studio-ready", key }, origin);
+        }
       }).catch(() => {
         if (!controller.signal.aborted) setPreview({ path: pathname, message: "Draft preview unavailable. Open it from Website CMS while signed in." });
       });
-    return () => controller.abort();
-  }, [key, pathname, setPreview, version]);
+    return () => {
+      controller.abort();
+      if (receiveDraft) window.removeEventListener("message", receiveDraft);
+      document.querySelector("[data-cms-highlight]")?.removeAttribute("data-cms-highlight");
+    };
+  }, [key, pathname, setPreview, studio, version]);
   return null;
 }
 
@@ -49,10 +82,11 @@ export function WebsiteCmsProvider({ published, children }: { published: LiveCms
     documents: { ...published.documents, [draft.key]: draft.document },
     media: { ...published.media, ...draft.media },
   } : published;
+  const theme = cms.documents.theme?.theme;
   return <CmsContext.Provider value={cms}>
     <Suspense fallback={null}><CmsPreviewRequest setPreview={setPreview} /></Suspense>
     {current && <p className="cms-preview-status" role="status">{current.message}</p>}
-    {children}
+    <div className="site-theme" data-color={theme?.color} data-heading={theme?.heading} data-body={theme?.body} data-radius={theme?.radius}>{children}</div>
   </CmsContext.Provider>;
 }
 
@@ -101,7 +135,7 @@ export function CmsSections() {
   const sections = useWebsiteCms(key)?.sections.filter((section) => section.enabled);
   if (!sections?.length) return null;
   return <div className="taazivo-home cms-section-list">
-    {sections.map((section) => <section key={section.id} className={`site-shell cms-section cms-${section.kind} cms-${section.tone} cms-${section.spacing}`}>
+    {sections.map((section) => <section key={section.id} id={`cms-section-${section.id}`} className={`site-shell cms-section cms-${section.kind} cms-${section.tone} cms-${section.spacing}`}>
       <div>
         {section.heading && <h2>{section.heading}</h2>}
         {section.body && <p>{section.body}</p>}

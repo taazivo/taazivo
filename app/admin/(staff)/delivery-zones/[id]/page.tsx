@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readAgents,readZones,requireOrders } from "@/lib/orderData";
+import { DeliveryCoverage } from "../../../DeliveryCoverage";
 import { ZoneForm } from "../../../OrderForms";
 
 export default async function ZoneEditorPage({params}:{params:Promise<{id:string}>}) {
@@ -14,5 +15,6 @@ export default async function ZoneEditorPage({params}:{params:Promise<{id:string
     <Link className="cms-back" href="/admin/delivery-zones">← Delivery zones</Link>
     <div className="admin-page-heading"><div><h1>{zone?.name??"Add delivery zone"}</h1></div></div>
     <ZoneForm key={id} zone={zone} agents={agents.data}/>
+    {zone && <DeliveryCoverage />}
   </>;
 }

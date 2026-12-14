@@ -2000,3 +2000,27 @@ button {
 .phase-form-result { overflow-wrap: anywhere; }
 .phase-form-result [role="alert"] { color: #9a2417; margin: 0; }
 .phase-form-result [role="status"] { color: #185b13; margin: 0; }
+
+.site-theme { display: contents; font-family: var(--font-body); }
+.site-theme[data-color="forest"] { --site-theme-primary: #165740; }
+.site-theme[data-color="olive"] { --site-theme-primary: #516317; }
+.site-theme[data-color="teal"] { --site-theme-primary: #165d62; }
+.site-theme[data-color]:not([data-color="default"]) { --green: var(--site-theme-primary); }
+.site-theme[data-color]:not([data-color="default"]) :is(.home-primary, .shop-add, .shop-find button) {
+  background: var(--site-theme-primary);
+  border-color: var(--site-theme-primary);
+  color: #fff;
+}
+.site-theme[data-heading="sans"] { --font-heading: var(--font-dm-sans), Arial, sans-serif; }
+.site-theme[data-heading="serif"] { --font-heading: var(--font-libre-baskerville), Georgia, serif; }
+.site-theme[data-heading="system"] { --font-heading: system-ui, sans-serif; }
+.site-theme[data-heading]:not([data-heading="default"]) :is(h1, h2, h3) { font-family: var(--font-heading); }
+.site-theme[data-body="sans"] { --font-body: var(--font-dm-sans), Arial, sans-serif; }
+.site-theme[data-body="serif"] { --font-body: var(--font-libre-baskerville), Georgia, serif; }
+.site-theme[data-body="system"] { --font-body: system-ui, sans-serif; }
+.site-theme[data-radius="compact"] { --site-button-radius: 6px; }
+.site-theme[data-radius="rounded"] { --site-button-radius: 14px; }
+.site-theme[data-radius="pill"] { --site-button-radius: 999px; }
+.site-theme[data-radius]:not([data-radius="default"]) :is(.home-button, .shop-add, .shop-find button) {
+  border-radius: var(--site-button-radius);
+}
