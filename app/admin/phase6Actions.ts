@@ -186,8 +186,7 @@ export async function uploadReviewPhoto(form: FormData): Promise<{ url?: string;
     if (uploaded.error) return { error: `Storage could not save the photo (${uploaded.error.message}).` };
     const { error } = await auth.from("taazivo_cms_media").insert({
       id,
-      title: (file.name.replace(/\.[^.]+$/, "") || "Customer photo").slice(0, 80),
-      alt_text: "Customer review photo",
+      alt_text: (file.name.replace(/\.[^.]+$/, "") || "Customer review photo").slice(0, 120),
       collection: "Reviews",
       object_path,
       file_name: file.name.slice(0, 160),

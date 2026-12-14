@@ -253,7 +253,14 @@ export function ReviewsWorkspace({
       </section>
 
       {isModalOpen && (
-        <dialog ref={dialog} className="admin-media-dialog" aria-labelledby="review-modal-title" onClose={closeModal}>
+        <dialog
+          ref={dialog}
+          className="admin-media-dialog"
+          aria-labelledby="review-modal-title"
+          onClose={(event) => {
+            if (event.target === dialog.current) closeModal();
+          }}
+        >
           <div className="admin-media-heading">
             <h2 id="review-modal-title">{editing ? "Edit customer review" : "Add customer review"}</h2>
             <button type="button" className="admin-icon-button" aria-label="Close" onClick={closeModal}>
