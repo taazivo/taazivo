@@ -90,17 +90,28 @@ export async function addAdminReview(_: ActionState, form: FormData): Promise<Ac
   const body = field(form, "body");
   const product = field(form, "product");
   const response = field(form, "response");
-  if (!Number.isSafeInteger(rating) || rating < 1 || rating > 5 || body.length < 5 || body.length > 1400 || response.length > 1000) {
-    return { error: "Enter a rating (1-5) and review between 5 and 1,400 characters." };
+  const authorName = field(form, "author_name");
+  const authorLocation = field(form, "author_location");
+  const authorPhoto = field(form, "author_photo");
+  if (!Number.isSafeInteger(rating) || rating < 1 || rating > 5 || body.length < 5 || body.length > 1400 || response.length > 1000 ||
+      authorName.length > 80 || authorLocation.length > 80 || authorPhoto.length > 500 ||
+      (authorPhoto && !/^(\/|https:\/\/)/.test(authorPhoto))) {
+    return { error: "Check rating (1-5), review text (5-1,400 chars), name, city and optional photo URL." };
   }
   const { error } = await auth.rpc("taazivo_add_admin_review", {
     p_product: product || null,
     p_rating: rating,
     p_body: body,
+    p_author_name: authorName,
+    p_author_location: authorLocation,
+    p_author_photo: authorPhoto,
     p_response: response,
     p_publish: form.has("publish"),
   });
-  if (error) return failure(error, "Could not add review.");
+  if (error) {
+    console.error("addAdminReview failed", { code: error.code, message: error.message });
+    return failure(error, "Could not add review.");
+  }
   revalidatePath("/admin/reviews");
   revalidatePath("/");
   revalidatePath("/farmers");

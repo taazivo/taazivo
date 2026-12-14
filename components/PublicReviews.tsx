@@ -27,7 +27,16 @@ export function PublicReviews({ product, variant = "home" }: { product?: string;
       {reviews.items.map((review) => <article key={review.id} className={variant === "farm" ? "farm-review" : undefined}>
         <span className="home-stars" aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: review.rating }, (_, index) => <Star key={index} fill="currentColor" />)}</span>
         <blockquote>“{review.body}”</blockquote>
-        <p><strong>Verified purchase</strong></p>
+        <p style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          {review.author_photo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={review.author_photo} alt={review.author_name || "Customer"} width={38} height={38} style={{ borderRadius: "50%", objectFit: "cover" }} />
+          )}
+          <span>
+            <strong>{review.author_name || "Verified purchase"}</strong>
+            {review.author_location && <><br /><small>{review.author_location}</small></>}
+          </span>
+        </p>
         {review.response && <p><strong>Taazivo replied</strong><br />{review.response}</p>}
         <details><summary>Report review</summary>
           <Phase6Form action={reportReview.bind(null, review.id)} className="phase-fields" label="Send report">

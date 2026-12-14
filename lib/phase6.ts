@@ -12,7 +12,10 @@ export type Ticket = {
 };
 export type TicketMessage = { id: string; body: string; kind: "customer" | "staff" | "internal"; created_at: string };
 export type Notice = { key: string; title: string; href: string; created_at: string; unread: boolean };
-export type Review = { id: string; rating: number; body: string; response: string; created_at: string };
+export type Review = {
+  id: string; rating: number; body: string; response: string; created_at: string;
+  author_name?: string; author_location?: string; author_photo?: string;
+};
 export type ReviewSummary = { count: number; average: number | null; items: Review[] };
 export const asRupees = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
 export const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();

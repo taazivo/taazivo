@@ -12,7 +12,7 @@ export default async function ReviewAdmin({ searchParams }: { searchParams: Prom
   const { auth, role } = await requireAdmin();
   if (!canModerateReviews(role)) notFound();
   const status = (await searchParams).status || "pending";
-  let query = auth.from("taazivo_reviews").select(`id,rating,body,response,created_at,product_slug,status,reports:taazivo_review_reports${status === "reported" ? "!inner" : ""}(reason,created_at)`)
+  let query = auth.from("taazivo_reviews").select(`id,rating,body,response,created_at,product_slug,status,author_name,author_location,author_photo,reports:taazivo_review_reports${status === "reported" ? "!inner" : ""}(reason,created_at)`)
     .order("created_at", { ascending: false }).limit(150);
   if (["pending", "published", "hidden"].includes(status)) query = query.eq("status", status);
   const [result, products] = await Promise.all([
@@ -30,6 +30,9 @@ export default async function ReviewAdmin({ searchParams }: { searchParams: Prom
             {(products.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select></label>
           <label>Rating<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map((rating) => <option key={rating} value={rating}>{rating} out of 5</option>)}</select></label>
+          <label>Customer name<input name="author_name" maxLength={80} placeholder="e.g. Priya Sharma" /></label>
+          <label>City / Area<input name="author_location" maxLength={80} placeholder="e.g. Jaipur" /></label>
+          <label>Customer photo URL (optional)<input name="author_photo" maxLength={500} placeholder="https://… or /images/…" /></label>
           <label>Customer review<textarea name="body" minLength={5} maxLength={1400} required rows={3} placeholder="Write the customer’s review…" /></label>
           <label>Public reply (optional)<textarea name="response" maxLength={1000} rows={2} /></label>
           <label className="phase-check"><input type="checkbox" name="publish" defaultChecked />Publish immediately on the website</label>
@@ -43,7 +46,7 @@ export default async function ReviewAdmin({ searchParams }: { searchParams: Prom
     {result.error ? <p role="alert">Could not load reviews.</p> : <div className="phase-records">
       {!result.data.length && <p>No reviews in this view.</p>}
       {result.data.map((review) => <article className="admin-card" key={review.id}><h2>{review.product_slug ?? "Store experience"} · {review.rating}/5</h2>
-        <p>{review.status} · {indiaDateTime(review.created_at)} IST</p><blockquote>{review.body}</blockquote>
+        <p>{review.status} · {indiaDateTime(review.created_at)} IST{review.author_name ? ` · ${review.author_name}` : ""}{review.author_location ? ` (${review.author_location})` : ""}</p><blockquote>{review.body}</blockquote>
         {review.reports.length > 0 && <details><summary>{review.reports.length} abuse {review.reports.length === 1 ? "report" : "reports"}</summary>
           <ul>{review.reports.map(({ reason, created_at }, index) => <li key={index}>{reason} · {indiaDateTime(created_at)}</li>)}</ul></details>}
         <Phase6Form action={moderateReview.bind(null, review.id)} label="Save moderation" className="phase-fields">
