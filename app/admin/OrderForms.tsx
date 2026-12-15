@@ -59,21 +59,55 @@ export function OrderUpdate({order,zones,agents}:{order:Order;zones:DeliveryZone
   </form>;
 }
 
-export function OrderBulkForm({children,agents}:{children:React.ReactNode;agents:DeliveryAgent[]}) {
-  const [state,action,pending]=useActionState(updateOrders,{});
-  return <form className="admin-card catalog-admin-form" action={action}>
-    {children}
-    <div className="catalog-admin-toolbar">
-      <label>Bulk status<select name="status"><option value="">Keep current status</option>
-        {Object.entries(orderStatuses).filter(([id])=>id!=="new").map(([id,label])=><option value={id} key={id}>{label}</option>)}
-      </select></label>
-      <label>Assign agent<select name="agent_id"><option value="">Keep assignment</option><option value="unassigned">Unassign</option>
-        {agents.map(({id,name})=><option value={id} key={id}>{name}</option>)}
-      </select></label>
-      <button className="admin-primary" disabled={pending}>{pending?"Updating…":"Apply to selected orders"}</button>
-    </div>
-    <Notice state={state}/>
-  </form>;
+export function OrderBulkForm({
+  children,
+  agents,
+  footerRight,
+}: {
+  children: React.ReactNode;
+  agents: DeliveryAgent[];
+  footerRight?: React.ReactNode;
+}) {
+  const [state, action, pending] = useActionState(updateOrders, {});
+  return (
+    <form className="admin-card admin-table-panel" action={action}>
+      {children}
+      <div className="order-table-footer">
+        <div className="order-bulk-controls">
+          <label>
+            Bulk action
+            <select name="status">
+              <option value="">Keep current status</option>
+              {Object.entries(orderStatuses)
+                .filter(([id]) => id !== "new")
+                .map(([id, label]) => (
+                  <option value={id} key={id}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Assign agent
+            <select name="agent_id">
+              <option value="">Keep assignment</option>
+              <option value="unassigned">Unassign</option>
+              {agents.map(({ id, name }) => (
+                <option value={id} key={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="admin-primary" disabled={pending}>
+            {pending ? "Applying…" : "Apply"}
+          </button>
+        </div>
+        {footerRight}
+      </div>
+      <Notice state={state} />
+    </form>
+  );
 }
 
 export function AreaAssignment({zone,day,agents}:{zone:string;day:string;agents:DeliveryAgent[]}) {
