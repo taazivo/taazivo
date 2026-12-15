@@ -117,7 +117,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
     });
   }
   return <>
-    <div className="admin-page-heading"><div><h1>Daily pricing</h1><p>Set selling prices once. Shop, product pages and Price Tracker use the same price.</p></div>
+    <div className="admin-page-heading"><div><h1>Daily pricing</h1><p>Publishing replaces the selling price for each edited pack on its effective date. Market prices and private costs stay unchanged.</p></div>
       <button type="button" className="admin-primary" disabled={pending || !changes.length} onClick={()=>preview.current?.showModal()}>Publish prices</button></div>
     <AdminMetrics metrics={[
       {label:"Active packs",value:rows.filter(r=>r.available).length,description:"All saleable variants"},
@@ -164,7 +164,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
           const next = new Set(selected);
           shown.forEach(({ id }) => { if (event.target.checked) next.add(id); else next.delete(id); });
           setSelected(next);
-        }} /></th><th>Product / pack</th><th>Previous</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th>{showMarket && <th>Market price (₹)</th>}<th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
+        }} /></th><th>Product / pack</th><th>Previous</th><th>{date === today ? "Today" : "Effective date"}</th><th>New selling price (₹)</th>{showMarket && <th>Market price (₹)</th>}<th>Cost (private)</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
       <tbody>{shown.map((row) => {
         const price = edited[row.id] ? parsePaise(edited[row.id]!) ?? undefined : row.current;
         const difference = price != null && row.previous != null ? price - row.previous : null;
@@ -209,8 +209,8 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
       <div className="admin-media-heading"><h2>Review price publication</h2><button className="admin-secondary" type="button" onClick={() => preview.current?.close()}>Close</button></div>
       <p>Effective date {date} IST.</p>
       <div className="catalog-admin-scroll admin-data-status"><table className="catalog-admin-table">
-        <thead><tr><th>Product / pack</th><th>Previous</th><th>New price</th><th>Gross profit / pack</th></tr></thead>
-        <tbody>{editedPrices.map((row) => <tr key={row.id}><td>{row.name} · {row.label}</td><td>{rupees(row.previous)}</td>
+        <thead><tr><th>Product / pack</th><th>Current price</th><th>New price</th><th>Gross profit / pack</th></tr></thead>
+        <tbody>{editedPrices.map((row) => <tr key={row.id}><td>{row.name} · {row.label}</td><td>{rupees(row.current)}</td>
           <td>{rupees(row.next ?? undefined)}</td><td>{row.next == null || row.cost == null ? "—" : rupees(row.next - row.cost)}</td></tr>)}</tbody>
       </table></div>
       {belowCost > 0 && <p className="admin-error">{belowCost} pack prices are below recorded cost.</p>}

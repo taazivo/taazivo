@@ -109,6 +109,7 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
   let saved = false;
   let imageUrls: string[] | undefined;
   let imageAlt: string[] | undefined;
+  let saveRates = false;
   const storage = auth.storage.from(catalogImageBucket);
   try {
     let entries: Record<string, unknown>[];
@@ -187,7 +188,21 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
           (stock && !/^\d{1,9}$/.test(stock)) || (cost && cost_paise === null)) {
           throw new Error(`Check the SKU, quantity, stock and cost for ${label || "the new pack"}.`);
         }
-        return { id, sku, label, unit, quantity, stock, minimum_order, maximum_order, cost_paise, is_active };
+        const rates: Record<string, number | null> = {};
+        for (const field of ["market", "selling"]) {
+          if (!form.has(`pack.${key}.${field}`)) continue;
+          const raw = get(field), old = get("previous_" + field);
+          const amount = raw ? parsePaise(raw) : null;
+          const previous = old ? Number(old) : null;
+          if ((raw && !amount) || (old && !Number.isSafeInteger(previous)) || (field === "selling" && old && !amount)) {
+            throw new Error("Check the " + field + " price for " + label + ".");
+          }
+          if (amount === previous) continue;
+          rates[field + "_paise"] = amount;
+          rates["previous_" + field] = previous;
+          saveRates = true;
+        }
+        return { id, sku, label, unit, quantity, stock, minimum_order, maximum_order, cost_paise, is_active, ...rates };
       }).filter(Boolean);
       const additional_categories = form.getAll("additional_categories");
       if (variants.length > 40 || !additional_categories.every(isCmsId)) return { error: "Check the pack list and additional categories." };
@@ -207,7 +222,9 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
         is_active: on(form, "is_active"), is_seasonal: on(form, "is_seasonal") }];
     }
     if (!entries.length || entries.length > 250) return { error: "Submit between 1 and 250 products at a time." };
-    const result = imageAlt
+    const result = saveRates
+      ? await auth.rpc("taazivo_save_product_rates", { entry: entries[0], image_alt: imageAlt ?? null })
+      : imageAlt
       ? await auth.rpc("taazivo_save_product_with_media", { entry: entries[0], image_alt: imageAlt })
       : await auth.rpc("taazivo_save_products", { entries });
     if (imageAlt && result.error?.code === "PGRST202") return { error: "Apply the catalog media migration to save custom alternative text." };
