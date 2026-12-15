@@ -26,6 +26,8 @@ Each of the following passed against the same freshly migrated test database. Fi
 
 [Admin navigation, slug and filter tests](../../tests/admin-redesign.test.mjs) · [UPI and cart tests](../../tests/prepaid.test.mjs)
 
+[Customer directory fallback test](../../tests/order-directory.test.mjs)
+
 ## Chrome observations
 
 The browser checks ran in a temporary local harness with synthetic accounts. They are recorded observations and are separate from the repeatable SQL and Node command. The two rejected bank and refund submissions were expected validation errors. No live credentials, messages or payment apps were used.
@@ -78,7 +80,7 @@ The browser checks ran in a temporary local harness with synthetic accounts. The
 
 ## Local migrations
 
-These files ran in the isolated database only. Do not apply the entire migration chain to a hosted database without reconciling its existing ledger.
+After isolated testing and owner approval, the eleven files below were applied together to the linked production database. See the [hosted update](verification.md) for the backup and compatibility checks.
 
 - [20261215160000_operations_foundation.sql](../../supabase/migrations/20261215160000_operations_foundation.sql)
 - [20261215161000_operations_directory.sql](../../supabase/migrations/20261215161000_operations_directory.sql)

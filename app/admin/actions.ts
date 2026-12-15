@@ -54,12 +54,22 @@ export async function saveOrderCutoff(_: AdminFormState, form: FormData): Promis
   }
   const cutoff = String(form.get("cutoff") ?? "");
   const minutes = String(form.get("review_minutes") ?? "");
-  if (!/^\d{1,4}$/.test(minutes) || Number(minutes)>1440) return { error: "Enter a review window between 0 and 1440 minutes." };
+  if ((form.has("review_minutes") || form.has("city")) && (!/^\d{1,4}$/.test(minutes) || Number(minutes)>1440)) return { error: "Enter a review window between 0 and 1440 minutes." };
   const version = Number(form.get("version"));
   if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(cutoff) || !Number.isSafeInteger(version) || version < 1) {
     return { error: "Enter a valid order cutoff time." };
   }
-  const { error } = await access.auth.rpc("taazivo_save_business", { p_city:String(form.get("city")??"").trim(),p_email:String(form.get("email")??"").trim(),p_phone:String(form.get("phone")??"").trim(), p_minutes: Number(minutes), p_cutoff: cutoff, p_version: version });
+  const schedule = { p_cutoff: cutoff, p_version: version };
+  const { error } = form.has("city")
+    ? await access.auth.rpc("taazivo_save_business", {
+        ...schedule, p_minutes: Number(minutes),
+        p_city: String(form.get("city") ?? "").trim(),
+        p_email: String(form.get("email") ?? "").trim(),
+        p_phone: String(form.get("phone") ?? "").trim(),
+      })
+    : form.has("review_minutes")
+      ? await access.auth.rpc("taazivo_update_schedule", { ...schedule, p_minutes: Number(minutes) })
+      : await access.auth.rpc("taazivo_update_cutoff", schedule);
   if (error) {
     if (error.code === "40001") {
       revalidatePath("/admin/settings");

@@ -223,7 +223,13 @@ begin
 end;
 $$;
 alter table public.taazivo_checkout_sessions add column bank_received_at timestamptz, add column review_note text;
-create function public.taazivo_review_credit(p_session uuid,p_amount integer,p_reference text,p_late boolean,p_received timestamptz,p_note text,p_flag boolean)
+-- Both deployed clients share the same permission, ledger and capacity checks.
+-- Only the V2 client collects a separate bank transaction timestamp.
+alter function public.taazivo_verify_checkout_session(uuid,integer,text,boolean) rename to taazivo_post_verified_checkout;
+revoke all on function public.taazivo_post_verified_checkout(uuid,integer,text,boolean) from public,anon,authenticated;
+
+create function taazivo_internal.review_credit(p_session uuid,p_amount integer,p_reference text,p_late boolean,
+ p_received timestamptz,p_note text,p_flag boolean,p_legacy boolean)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare s public.taazivo_checkout_sessions; result uuid;
 begin
@@ -238,7 +244,10 @@ begin
    values(auth.uid(),'checkout_flagged','{}',jsonb_build_object('session',p_session,'reason',trim(p_note)));
   return null;
  end if;
- if p_received is null or p_received<date_trunc('minute',s.created_at) or p_received>clock_timestamp() then
+ if p_legacy and s.verified_at is null and not coalesce(p_late,false) and clock_timestamp()>=s.expires_at then
+   raise exception 'Use bank review with a transaction time for expired attempts' using errcode='22023';
+ end if;
+ if not p_legacy and (p_received is null or p_received<date_trunc('minute',s.created_at) or p_received>clock_timestamp()) then
    raise exception 'Check the bank transaction time' using errcode='22023';end if;
  if p_received>=s.expires_at and not coalesce(p_late,false) then
   raise exception 'This credit arrived after expiry. Record it for refund.' using errcode='22023';end if;
@@ -253,10 +262,21 @@ begin
     where oi.variant_id=v.id and o.delivery_date=s.delivery_date and o.status<>'cancelled'
    )>v.preorder_capacity
  ) then raise exception 'Preorder capacity changed. Record credit for refund.' using errcode='22023';end if;
- result:=public.taazivo_verify_checkout_session(p_session,p_amount,p_reference,p_late);
+ result:=public.taazivo_post_verified_checkout(p_session,p_amount,p_reference,coalesce(p_late,false));
+ if p_legacy or s.verified_at is not null then return result; end if;
  update public.taazivo_checkout_sessions set bank_received_at=p_received,review_note=nullif(trim(p_note),'') where id=p_session and bank_received_at is null;
  return result;
 end; $$;
+revoke all on function taazivo_internal.review_credit(uuid,integer,text,boolean,timestamptz,text,boolean,boolean) from public,anon,authenticated;
+
+create function public.taazivo_review_credit(p_session uuid,p_amount integer,p_reference text,p_late boolean,p_received timestamptz,p_note text,p_flag boolean)
+returns uuid language sql security definer set search_path='' as $$
+ select taazivo_internal.review_credit(p_session,p_amount,p_reference,coalesce(p_late,false),p_received,p_note,p_flag,false);
+$$;
+create function public.taazivo_verify_checkout_session(p_session uuid,p_amount integer,p_reference text,p_late boolean default false)
+returns uuid language sql security definer set search_path='' as $$
+ select taazivo_internal.review_credit(p_session,p_amount,p_reference,coalesce(p_late,false),null,'',false,true);
+$$;
 revoke all on function public.taazivo_review_credit(uuid,integer,text,boolean,timestamptz,text,boolean) from public,anon,authenticated;
 grant execute on function public.taazivo_review_credit(uuid,integer,text,boolean,timestamptz,text,boolean) to authenticated;
 create function public.taazivo_review_flags()
@@ -265,6 +285,7 @@ returns table(session_id uuid,reason text) language sql stable security definer 
 $$;
 revoke all on function public.taazivo_review_flags() from public,anon;
 grant execute on function public.taazivo_review_flags() to authenticated;
-revoke execute on function public.taazivo_verify_checkout_session(uuid,integer,text,boolean) from public,anon,authenticated;
+revoke all on function public.taazivo_verify_checkout_session(uuid,integer,text,boolean) from public,anon;
+grant execute on function public.taazivo_verify_checkout_session(uuid,integer,text,boolean) to authenticated;
 notify pgrst,'reload schema';
 commit;

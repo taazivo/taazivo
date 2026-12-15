@@ -42,7 +42,7 @@ export async function markCheckoutPaid(sessionId: string, utr: string): Promise<
   if (!/^[A-Za-z0-9-]{8,100}$/.test(cleanUtr)) return { error: "Enter a valid UPI transaction reference." };
   const auth = await storefrontAuth();
   if (!auth) return { error: "Sign in to confirm payment." };
-  const { error } = await auth.rpc("taazivo_mark_checkout_paid", { p_session: sessionId, p_utr: cleanUtr });
+  const { error } = await auth.rpc("taazivo_submit_checkout_reference", { p_session: sessionId, p_utr: cleanUtr });
   if (error) return { error: checkoutError(error) };
   revalidatePath(`/checkout/pay/${sessionId}`);
   revalidatePath("/admin/payments");

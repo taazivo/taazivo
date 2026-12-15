@@ -64,11 +64,27 @@ begin
  order_id:=public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted);
  if public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
  if exists(select from public.taazivo_orders) then raise exception 'Unpaid order created'; end if;
- begin perform public.taazivo_mark_checkout_paid(order_id,'');
+ -- Exercise the currently deployed API and roll back its test order.
+ begin
+   perform public.taazivo_mark_checkout_paid(order_id,'');
+   assert public.taazivo_checkout_session_view(order_id)->>'status'='paid_claimed';
+   assert not exists(select from public.taazivo_orders);
+   assert not has_function_privilege(current_user,'public.taazivo_post_verified_checkout(uuid,integer,text,boolean)','execute');
+   begin perform public.taazivo_verify_checkout_session(order_id,4500,'LEGACY123456',false);
+     raise exception 'Buyer confirmed own payment';
+   exception when insufficient_privilege then null; end;
+   perform set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
+   begin perform public.taazivo_verify_checkout_session(order_id,4499,'LEGACY123456',false);
+     raise exception 'Legacy amount mismatch accepted';
+   exception when invalid_parameter_value then null; end;
+   assert public.taazivo_verify_checkout_session(order_id,4500,'LEGACY123456',false) is not null;
+   raise exception 'rollback compatibility test' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null; end;
+ begin perform public.taazivo_submit_checkout_reference(order_id,'');
  raise exception 'Empty claim accepted'; exception when invalid_parameter_value then null; end;
- perform public.taazivo_mark_checkout_paid(order_id,'TESTUTR12345');
- perform public.taazivo_mark_checkout_paid(order_id,'testutr12345');
- begin perform public.taazivo_mark_checkout_paid(order_id,'CHANGED12345');
+ perform public.taazivo_submit_checkout_reference(order_id,'TESTUTR12345');
+ perform public.taazivo_submit_checkout_reference(order_id,'testutr12345');
+ begin perform public.taazivo_submit_checkout_reference(order_id,'CHANGED12345');
  raise exception 'Claim overwritten'; exception when invalid_parameter_value then null; end;
  perform public.taazivo_save_address(addr,payload||'{"house":"99"}',false);
  assert public.taazivo_checkout_session_view(order_id)#>>'{address_snapshot,house}'='14';
@@ -113,7 +129,7 @@ begin
  quote:=public.taazivo_checkout_quote(address,lines);
  assert (quote->>'delivery_date')::date=(select delivery_date+1 from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid);
  saved:=public.taazivo_start_checkout_session(address,lines,'Morning',gen_random_uuid(),quote);
- begin perform public.taazivo_mark_checkout_paid(saved,'testutr12345');
+ begin perform public.taazivo_submit_checkout_reference(saved,'testutr12345');
  raise exception 'Duplicate claim allowed'; exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.late_order',saved::text,true);
 end $$;

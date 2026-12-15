@@ -1,10 +1,22 @@
 # Dashboard V2 verification and release review
 
+## Hosted database update · 15 December 2026
+
+The owner approved applying the eleven V2 migrations after backup and compatibility checks. A private logical backup covers 46 application tables, migration history, public functions, column metadata, policies and triggers. It excludes Supabase Auth accounts, stored files and the reproducible postal directory. The copy was decompressed, compared with the source and checksummed. Full disaster recovery remains untested.
+
+All 105 public Taazivo function definitions matched the baseline after whitespace and comment normalization. Public columns and types matched. A single transaction applied the eleven selected updates to the linked production database after an isolated rehearsal. Read-only verification confirmed all eleven ledger entries, required schedule fields, directory access controls and ten additional V2 functions.
+
+Existing checkout accepts an optional reference for manual review. V2 requires a reference. Both payment verification paths enforce owner, amount, stock and duplicate checks. The original admin has no bank timestamp field. V2 records the supplied bank timestamp. Use the V2 dashboard for refund issuance and new manual reviews. The preview can access live business data. Use an isolated environment for test submissions.
+
+Local checks passed for 15 SQL suites, seven Node tests, TypeScript and a production build. The 22 Chrome route checks used isolated data with an HTTP adapter. The old schema reproduced missing refund and demand review support. The V2 schema loaded all 22 views including the original three affected pages.
+
+## Initial review before the branch push
+
 **Release withheld on 15 December 2026.** The branch has a working local implementation with partial acceptance across the two specifications. Exact visual parity, hosted integrations and the complete browser journey remain unverified. No merge, push, Vercel deployment, paid integration or production database operation took place.
 
 [Compare all 47 PDF pages](comparison.html) · [Acceptance checklist](checklist.md) · [Chrome captures](screens/) · [Test inventory](tests.md)
 
-## Latest regression results
+## Initial regression results
 
 |Check|Result|Scope|
 |---|---|---|

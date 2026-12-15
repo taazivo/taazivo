@@ -16,6 +16,7 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
   const { auth, role, modules } = await requireAdmin();
   const settings = await readBusinessSettings(auth);
   if (!settings) return <p role="alert">Could not load the business schedule.</p>;
+  const legacy = settings.city === undefined;
   const now = Date.now();
   const cutoff = nextOrderCutoff(now,settings.order_cutoff);
   const time = date(cutoff,{hour:"numeric",minute:"2-digit",hour12:true}).toUpperCase()+" IST";
@@ -24,14 +25,14 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
   const delivery = date(Date.parse(next),{day:"numeric",month:"short"});
   const finance = canManageFinance(role);
   const [scheduled, current, catalog, payments, receipts, buying] = await Promise.all([
-    readScheduledOperations(auth,next), readScheduledOperations(auth,today), readCatalogOverview(auth,role,modules),
+    readScheduledOperations(auth,next,legacy), readScheduledOperations(auth,today,legacy), readCatalogOverview(auth,role,modules),
     finance ? readPaymentQueue(auth) : null,
     finance && !daily ? auth.rpc("taazivo_finance_report",{p_from:businessDay(new Date(now-6*dayMs)),p_to:today,p_period:"day"}) : null,
     canManageProcurement(role,modules) ? auth.rpc("taazivo_procurement",{p_day:next,p_zone:null}) : null
   ]);
   if (!scheduled || !current) return <p role="alert">Could not load delivery totals. Refresh to retry.</p>;
   const reviews = payments?.data?.filter((entry:{claimed_paid_at:string|null})=>entry.claimed_paid_at).length;
-  const periods = new Map<string,number>(receipts?.data?.periods.map((p:{period:string;receipts:number})=>[p.period,p.receipts]));
+  const periods = new Map<string,number>(receipts?.data?.periods?.map((p:{period:string;receipts:number})=>[p.period,p.receipts]));
   const series = Array.from({length:7},(_,i)=>{
     const day = now-(6-i)*dayMs;
     return {label:date(day,{day:"numeric",month:"short"}),amount:periods.get(businessDay(new Date(day)))??0};

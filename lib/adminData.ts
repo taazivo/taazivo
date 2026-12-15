@@ -11,7 +11,16 @@ type AdminAccess =
   | { state: "staff"; modules:string[]; role: AdminRole; email: string; auth: AuthClient }
   | { state: "signed-out" | "forbidden" | "unavailable" };
 
-export type BusinessSettings = { city:string; support_email:string; support_phone:string; order_cutoff: string; review_minutes: number; timezone: string; version: number; updated_at: string | null };
+export type BusinessSettings = {
+  order_cutoff: string;
+  timezone: string;
+  version: number;
+  updated_at: string | null;
+  city?: string;
+  support_email?: string;
+  support_phone?: string;
+  review_minutes?: number;
+};
 export type CatalogOverview = {
   active_products: number;
   active_categories: number;
@@ -52,7 +61,9 @@ export async function requireAdmin() {
 
 export const readBusinessSettings = cache(async (auth: AuthClient) => {
   const { data, error } = await auth.from("taazivo_business_settings")
-    .select("city,support_email,support_phone,order_cutoff,review_minutes,timezone,version,updated_at").eq("singleton", true).single<BusinessSettings>();
+    // A deployment can precede the profile and review-window migrations.
+    .select("*").eq("singleton", true).single<BusinessSettings>();
+  if (error) console.error("Admin business settings", error.code);
   return error ? null : data;
 });
 
