@@ -1,7 +1,7 @@
 type AuthFailure = { status?: number; code?: string; message?: string };
 
 export function emailFeedback(error: AuthFailure) {
-  if (error.code === "over_email_send_rate_limit") {
+  if (error.code === "over_email_send_rate_limit" || (error.status === 429 && /email rate limit/i.test(error.message ?? ""))) {
     return { error: "Taazivo’s email limit has been reached. Check your inbox and spam for an earlier link. If you didn’t receive one, try again in an hour." };
   }
   if (error.code === "email_address_not_authorized") {
