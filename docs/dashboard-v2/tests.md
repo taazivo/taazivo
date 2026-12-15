@@ -6,6 +6,7 @@ Run `npm run test:isolated` from the repository root with the locked development
 
 Each of the following passed against the same freshly migrated test database. Fixtures roll back after the suite.
 
+- [bulk-delete.sql](../../tests/bulk-delete.sql)
 - [business-workspace.sql](../../tests/business-workspace.sql)
 - [dashboard-schedule.sql](../../tests/dashboard-schedule.sql)
 - [directory.sql](../../tests/directory.sql)

@@ -54,9 +54,19 @@ const pages=[
   "name": "Storefront scope",
   "route": "/",
   "ref": "reference/D1.png",
-  "visual": "Scope page. Home and shop use the existing design. No baseline pixel comparison.",
-  "workflow": "Chrome public routes with the local catalog. CMS and public copy unchanged.",
+  "visual": "Storefront navigation reuses the existing page shell and public catalog. The CMS editor is unchanged. No pixel-level comparison.",
+  "workflow": "Chrome navigated from the homepage to the shop and product detail, then added an item to the cart with Buy Now.",
   "images": [
+   {
+    "file": "screens/management-product.png",
+    "size": "1440 × 2119",
+    "label": "Product"
+   },
+   {
+    "file": "screens/management-cart.png",
+    "size": "1440 × 1414",
+    "label": "Cart"
+   },
    {
     "file": "screens/40h.png",
     "size": "1440 × 3247",
@@ -154,13 +164,13 @@ const pages=[
   "name": "Customers",
   "route": "/admin/customers",
   "ref": "reference/D6.png",
-  "visual": "Smaller fixture directory. Search and area filters share a toolbar. Export is owner-only and limited to 10,000 rows.",
-  "workflow": "SQL denied unauthorized access and returned registered non-buyers. CSV not downloaded in Chrome.",
+  "visual": "The updated buyer rule replaces the registration count in the mockup. Paid orders, repeat buyers and delivered value are separate.",
+  "workflow": "SQL and Chrome covered unpaid checkout exclusion, admission after verification, owner CSV and non-staff denial.",
   "images": [
    {
-    "file": "screens/6.png",
+    "file": "screens/management-buyers.png",
     "size": "1440 × 908",
-    "label": "Main capture"
+    "label": "Verified buyer"
    }
   ]
  },
@@ -184,9 +194,14 @@ const pages=[
   "name": "Products",
   "route": "/admin/products",
   "ref": "reference/D8.png",
-  "visual": "The toolbar includes sort and direct CSV export. The status tabs now distinguish Draft and Archived. Wide tables scroll within the phone layout.",
-  "workflow": "Chrome archived, restored to draft and reactivated a synthetic product. SQL blocked unauthorized changes and accidental archive publication. CSV import needs acceptance.",
+  "visual": "Current products excludes archived entries. The selected count and delete button sit above the table. Use Archived to restore a product.",
+  "workflow": "Chrome archived five selected products. Prior tests restored a draft and published it. SQL blocked unauthorized changes. CSV import needs acceptance.",
   "images": [
+   {
+    "file": "screens/management-products.png",
+    "size": "1440 × 1129",
+    "label": "Selection"
+   },
    {
     "file": "screens/8.png",
     "size": "1440 × 962",
@@ -284,9 +299,19 @@ const pages=[
   "name": "Categories",
   "route": "/admin/categories",
   "ref": "reference/D13.png",
-  "visual": "The number and order of cards depend on published categories. A fixture category has no image.",
-  "workflow": "Category filters and membership are tested. Reordering and storefront propagation need browser acceptance.",
+  "visual": "The two test cards have no artwork. Checkboxes allow selection separately from the edit link.",
+  "workflow": "Chrome cancelled, then confirmed removal of two empty categories. SQL protected linked products and unselected children.",
   "images": [
+   {
+    "file": "screens/management-categories.png",
+    "size": "1440 × 908",
+    "label": "Selection"
+   },
+   {
+    "file": "screens/management-mobile-categories.png",
+    "size": "390 × 844",
+    "label": "Phone selection"
+   },
    {
     "file": "screens/13.png",
     "size": "1440 × 1138",
@@ -364,9 +389,24 @@ const pages=[
   "name": "Delivery areas",
   "route": "/admin/delivery-zones",
   "ref": "reference/D18.png",
-  "visual": "PIN groups expand inline. The address tester remains below.",
-  "workflow": "SQL checked serviceability, locality identity and capacity. Test all zone overrides on the form.",
+  "visual": "The updated screen adds a zone list and separate locality controls. Filters run in the browser. Tables scroll horizontally on small screens.",
+  "workflow": "Chrome removed one area and archived a zone. The existing order remained. SQL verified that archived rules no longer offer delivery.",
   "images": [
+   {
+    "file": "screens/management-zones.png",
+    "size": "1440 × 1047",
+    "label": "Area selection"
+   },
+   {
+    "file": "screens/management-mobile-zones.png",
+    "size": "390 × 1434",
+    "label": "Phone"
+   },
+   {
+    "file": "screens/management-after-delete.png",
+    "size": "1440 × 921",
+    "label": "After removal"
+   },
    {
     "file": "screens/18.png",
     "size": "1440 × 908",
@@ -644,9 +684,14 @@ const pages=[
   "name": "Reviews",
   "route": "/admin/reviews",
   "ref": "reference/D32.png",
-  "visual": "The unpopulated review directory shows its empty state. There is no fabricated social proof.",
-  "workflow": "SQL tested publishing and private reviews. Check real images, search and moderation from the browser.",
+  "visual": "The bulk action bar appears above the review table. The earlier empty state is also shown.",
+  "workflow": "Chrome deleted two test reviews together. The database rejects stale selections atomically and protects reviews with abuse reports.",
   "images": [
+   {
+    "file": "screens/management-reviews.png",
+    "size": "1440 × 908",
+    "label": "Selection"
+   },
    {
     "file": "screens/32.png",
     "size": "1440 × 908",

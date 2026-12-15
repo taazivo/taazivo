@@ -1,5 +1,15 @@
 # Dashboard V2 verification and release review
 
+## Buyer eligibility, deletion and navigation · 15 December 2026
+
+The approved migration `20261215210000` followed a verified private backup of 50 business tables and a rehearsal of the transaction in PGlite. It installs functions and changes no existing business rows. A read-only check found zero buyers with receipts. Staff accounts and abandoned checkouts are retained outside the customer list. An earlier receipt still counts after a refund.
+
+The isolated build passed TypeScript, 16 SQL suites, seven Node tests and a 22-route dashboard smoke test in Chrome. Authentication and PostgREST were simulated locally. Chrome confirmed cancellation, deletion of two empty categories and two reviews, archival of five products, locality removal, zone archival, paid buyer export and Buy Now. The fixture order survived. Production deletion was not exercised.
+
+A local Chrome run measured the first visual response and appearance of destination content respectively. Home to Shop took 2 ms and 42 ms, Shop to Product took 22 ms and 50 ms, and Customers to Categories took 8 ms and 322 ms. Measurements used animation frames and DOM markers on a warm local server. These are not hosted timings or full asset load times.
+
+[Buyer directory](comparison.html#D6) · [Products](comparison.html#D8) · [Categories](comparison.html#D13) · [Areas and zones](comparison.html#D18) · [Reviews](comparison.html#D32)
+
 ## Hosted database update · 15 December 2026
 
 The owner approved applying the eleven V2 migrations after backup and compatibility checks. A private logical backup covers 46 application tables, migration history, public functions, column metadata, policies and triggers. It excludes Supabase Auth accounts, stored files and the reproducible postal directory. The copy was decompressed, compared with the source and checksummed. Full disaster recovery remains untested.
@@ -41,7 +51,7 @@ Existing inactive products appear as drafts without changing their visibility. A
 - Excluded unverified orders from operational counts and release. Kept verified orders eligible after an approved shortage. Removed collection actions from delivery.
 - Blocked replacement of submitted references, duplicate payments and mismatched refund amounts. Preserved changed cart lines after a claim.
 - Fixed chart hydration, product image sizing, the blank saved-product preview, inventory page length and mobile packing inputs.
-- Included registered non-buyers in the directory and excluded staff-only accounts. Restricted note access and checked duplicate submissions.
+- The original registration-based rule was superseded by the verified buyer rule above. Restricted note access and checked duplicate submissions.
 - Replaced the old 100-row payment query limit with batched reads. Included other assigned agents when saving a zone.
 
 ## Open implementation and launch risks
@@ -81,7 +91,7 @@ Production readiness is withheld. Reconcile migration history, backup and recove
 
 D2–17 have 1440 px full-page Chrome captures in screens/. The initial pass showed an oversized product gallery stretching the form, broken chart hydration, a blank SEO frame, and filters wrapping into three lines. Subsequent captures show the corrected gallery, direct preview with published pack price, chart and filters. The mobile overview was checked at 390 px. The data is synthetic and the price history capture shows an empty series. The design has illustrative data. The app must not generate historical records to fill the chart.
 
-The directory now includes customers without orders, and excludes staff-only identities. Customer CSV is restricted to the owner. The new membership RPC adds and removes additional categories in one transaction. Primary membership is protected. The directory and membership tests bring the SQL total to 14.
+The later paid-only update excludes accounts without receipts. Customer CSV is restricted to the owner. The new membership RPC adds and removes additional categories in one transaction. Primary membership is protected. The directory and membership tests bring the SQL total to 14.
 
 Open differences include a search field plus explicit Apply in orders, the existing order progress control, an inactive product state instead of separate draft and archive states, a modal media picker, compact pack editing, an additional date toolbar, and a combined pack selector. The preview links to the live product instead of adding items to a staff cart. True file upload, production data parity, permission variants, all form interactions and full responsive acceptance are still open.
 
