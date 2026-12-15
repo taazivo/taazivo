@@ -2,7 +2,7 @@
 
 import { CmsOptionalActions, CmsOptionalLabel, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
 import { useEffect, useRef } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationLink";
 import {
   ArrowDown, ArrowRight, ArrowUp, ChevronDown, Heart, House, Leaf, MapPin, Search,
   ShieldCheck, ShoppingCart, SlidersHorizontal, Sprout, Truck,
@@ -182,7 +182,7 @@ export function CategoryDelivery({ onLocation }: { onLocation: () => void }) {
         </h2>
         <p>Place your order by 10 PM and receive farm-fresh produce at your doorstep the next day.</p>
         <div>
-          <a className="home-button home-primary" href="/shop"><ShoppingCart />Start Shopping<ArrowRight /></a>
+          <Link className="home-button home-primary" href="/shop"><ShoppingCart />Start Shopping<ArrowRight /></Link>
           <button className="home-button home-secondary" type="button" onClick={onLocation}><MapPin />Check Delivery Area</button>
         </div>
       </div>

@@ -1,7 +1,10 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { PublicReviews } from "@/components/PublicReviews";
 import { CmsOptionalActions, CmsOptionalHeroAsset, CmsOptionalLabel, useWebsiteCms } from "@/components/WebsiteCms";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowDown, ArrowRight, BarChart3, CalendarDays, CheckCircle2, Clock3, Heart, House,
@@ -61,13 +64,14 @@ export default function ProductDetail({ slug }: { slug: string }) {
       {product ? <ProductContent product={product} rows={rows} related={relatedProducts(product, items)} /> :
         <section className="product-missing">
           <h1>{loading ? "Loading produce…" : error ? "The catalog is temporarily unavailable." : "Product unavailable"}</h1>
-          {!loading && <a className="home-pill" href="/shop">Browse fresh produce<ArrowRight /></a>}
+          {!loading && <Link className="home-pill" href="/shop">Browse fresh produce<ArrowRight /></Link>}
         </section>}
     </main>
   </div>;
 }
 
 function ProductContent({ product, rows, related }: { product: StorefrontProduct; rows: PriceHistoryRow[]; related: StorefrontProduct[] }) {
+  const router = useRouter();
   const { addToCart, wishlist, toggleWishlist } = useStore();
   const [selectedPhoto, setSelectedPhoto] = useState("");
   const [zoom, setZoom] = useState(false);
@@ -97,14 +101,14 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
   function add(buyNow = false) {
     if (!pack.available) return;
     addToCart(`${product.id}:${pack.id}`, count, pack.maximum);
-    if (buyNow) window.location.assign("/cart");
+    if (buyNow) router.push("/cart");
     else setAdded(true);
   }
 
   return <>
     <nav className="product-crumb" aria-label="Breadcrumb">
-      <a href="/"><House />Home</a><span>/</span><a href="/shop">Shop</a><span>/</span>
-      <a href={`/categories/${encodeURIComponent(product.categorySlug)}`}>{product.categoryName}</a><span>/</span>
+      <Link href="/"><House />Home</Link><span>/</span><Link href="/shop">Shop</Link><span>/</span>
+      <Link href={`/categories/${encodeURIComponent(product.categorySlug)}`}>{product.categoryName}</Link><span>/</span>
       <span aria-current="page">{name.split(" / ")[0]}</span>
     </nav>
     <section className="product-top">
@@ -168,7 +172,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
         </div>
         <div className="product-history-foot">
 
-          <a href={`/price-tracker?product=${encodeURIComponent(product.id)}#price-trend`}>Open Price Tracker <ArrowRight /></a>
+          <Link href={`/price-tracker?product=${encodeURIComponent(product.id)}#price-trend`}>Open Price Tracker <ArrowRight /></Link>
         </div>
       </section>
       <section className="product-panel product-farm">
@@ -177,7 +181,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
           <h2><Sprout />Meet the Farmers</h2>
           <span>Our sourcing</span><h3>Trusted Markets &amp; Suppliers</h3>
           <p>Meet the network of mandis, local markets, verified suppliers, and growing farm partnerships behind our produce.</p>
-          <a className="home-pill" href="/farmers">Know More About Our Farmers<ArrowRight /></a>
+          <Link className="home-pill" href="/farmers">Know More About Our Farmers<ArrowRight /></Link>
         </div>
       </section>
     </div>
@@ -190,7 +194,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
     </section>
 
     <section className="product-related">
-      <div className="product-section-heading"><div><h2>Related <em>Products</em></h2><p>You may also like these fresh picks.</p></div><a className="home-pill" href="/shop">View All<ArrowRight /></a></div>
+      <div className="product-section-heading"><div><h2>Related <em>Products</em></h2><p>You may also like these fresh picks.</p></div><Link className="home-pill" href="/shop">View All<ArrowRight /></Link></div>
       <div className="product-related-grid">{related.map((item) => <RelatedCard key={item.id} product={item} />)}</div>
     </section>
 
@@ -226,7 +230,7 @@ function ProductTab({ product, tab, photo, description }: {
   return <div className="product-tab-grid">
     <div className="product-panel product-tab-copy">
       <div><h3>{tab === "Description" ? `About ${name}` : tab}</h3><p>{text[tab]}</p>
-        {tab === "Sourcing" && <a className="home-text-link" href="/farmers">About our sourcing<ArrowRight /></a>}</div>
+        {tab === "Sourcing" && <Link className="home-text-link" href="/farmers">About our sourcing<ArrowRight /></Link>}</div>
       <img src={photo} alt="" loading="lazy" onError={(event) => loadFallback(event, product.fallbackImage)} />
     </div>
     <ul className="product-detail-points">
@@ -237,6 +241,7 @@ function ProductTab({ product, tab, photo, description }: {
 }
 
 function RelatedCard({ product }: { product: StorefrontProduct }) {
+  const router = useRouter();
   const { addToCart, wishlist, toggleWishlist } = useStore();
   const [packId, setPackId] = useState("");
   const [quantity, setQuantity] = useState(1);

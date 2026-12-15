@@ -105,10 +105,12 @@ export function SelectRow({ id, name }: { id: string; name: string }) {
 export function BulkList({
   kind,
   ids,
+  onDeleted,
   children,
 }: {
   kind: DeleteKind;
   ids: string[];
+  onDeleted?: (ids: string[]) => void;
   children: ReactNode;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
@@ -143,7 +145,10 @@ export function BulkList({
               <DeleteButton
                 kind={kind}
                 ids={active}
-                onDone={() => setSelected([])}
+                onDone={() => {
+                  onDeleted?.(active);
+                  setSelected([]);
+                }}
               />
               <button
                 type="button"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationLink";
 import { usePathname } from "next/navigation";
 import { Bell, UserRound, Wallet, BookOpen, ChartNoAxesCombined, CircleDollarSign, Headset, Star, Boxes, CalendarDays, ChevronDown, FilePenLine, Images, LayoutDashboard, LayoutGrid, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings2, Tags, History, MapPin, Truck, ShoppingBasket, Map, PackageCheck, ClipboardList, UsersRound, Warehouse, X } from "lucide-react";
 import { SiteLogo } from "@/components/SiteLogo";

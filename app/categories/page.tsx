@@ -1,5 +1,7 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { CmsOptionalActions, CmsAction, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
 import { useState } from "react";
 import { Apple, ArrowRight, Carrot, LayoutGrid, Leaf, Package, Search, ShoppingCart, Sprout, Sun, TrendingUp, Users } from "lucide-react";
@@ -97,7 +99,7 @@ export default function CategoriesPage() {
           {visibleTiles.map((tile) => {
             const count = items.filter((item) => matchesCategory(item, tile.slug, categories) && (!tile.subcategory || item.subcategory === tile.subcategory)).length;
             const query = tile.subcategory ? `?subcategory=${encodeURIComponent(tile.subcategory)}` : "";
-            return <a className="directory-card" key={tile.name} href={tile.href ?? `/categories/${tile.slug}${query}`}>
+            return <Link className="directory-card" key={tile.name} href={tile.href ?? `/categories/${tile.slug}${query}`}>
               <div className="directory-card-art">
                 <img src={tile.image} alt="" loading="lazy" />
                 {tile.slug === "farm-boxes" && <span className="directory-box-logo" aria-hidden="true"><StorefrontBrand /></span>}
@@ -107,7 +109,7 @@ export default function CategoriesPage() {
                 <p>{tile.note ?? (loading ? "Loading varieties…" : error ? "Varieties unavailable" : `${count} ${count === 1 ? "variety" : "varieties"}`)}</p>
                 <span className="directory-explore">Explore <ArrowRight /></span>
               </div>
-            </a>;
+            </Link>;
           })}
         </section>
 
@@ -116,18 +118,18 @@ export default function CategoriesPage() {
             <div><h2>Shop by <em>Need</em></h2><p>Find the right produce for your plan, budget, and family needs.</p></div>
           </div>
           <ResponsiveCarousel label="Shop by Need" trackClassName="directory-need-grid">
-            {needs.map(({ Icon, title, text, label, href, image }) => <a href={href} className="directory-need" key={title}>
+            {needs.map(({ Icon, title, text, label, href, image }) => <Link href={href} className="directory-need" key={title}>
               <div><h3><Icon />{title}</h3><p>{text}</p><span>{label}<ArrowRight /></span></div>
               <img src={image} alt="" loading="lazy" />
-            </a>)}
+            </Link>)}
           </ResponsiveCarousel>
         </section>
 
         <section className="home-shop-banner home-wide directory-banner">
           <h2>Fresh Produce. Better Savings.<span className="directory-desktop"><br />Start Shopping on Taazivo Today!</span></h2>
           <div className="directory-banner-actions">
-            <a className="home-pill home-white" href="/shop"><ShoppingCart />Shop Now<ArrowRight /></a>
-            <a className="home-pill home-on-green directory-desktop" href="/shop#shop-results">Explore All Products<ArrowRight /></a>
+            <Link className="home-pill home-white" href="/shop"><ShoppingCart />Shop Now<ArrowRight /></Link>
+            <Link className="home-pill home-on-green directory-desktop" href="/shop#shop-results">Explore All Products<ArrowRight /></Link>
           </div>
         </section>
       </main>

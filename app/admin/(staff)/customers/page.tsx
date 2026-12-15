@@ -36,7 +36,7 @@ export default async function CustomersPage({searchParams}:{searchParams:Promise
         <td>{c.last_order?new Date(c.last_order).toLocaleDateString("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}):"No orders"}</td>
         <td>₹{money(c.delivered/100)}</td><td><Link href={"/admin/customers/"+c.id}>View →</Link></td></tr>)}</tbody></table></div>
       {!data.rows.length && <p>No customers match this selection.</p>}
-      <nav className="admin-table-footer"><span>{data.count} customers</span>{page>1&&<Link href={href(page-1)}>Previous</Link>}{page*25<data.count&&<Link href={href(page+1)}>Next</Link>}</nav>
+      <nav className="admin-table-footer"><span>{data.count} {data.count===1?"customer":"customers"}</span>{page>1&&<Link href={href(page-1)}>Previous</Link>}{page*25<data.count&&<Link href={href(page+1)}>Next</Link>}</nav>
     </section>
   </>;
 }

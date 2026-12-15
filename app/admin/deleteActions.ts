@@ -50,6 +50,11 @@ export async function deleteSelection(kind: DeleteKind, ids: string[]) {
     revalidatePath("/categories/[slug]", "page");
     revalidatePath("/products/[slug]", "page");
   }
+  if (kind === "zone" || kind === "area") {
+    revalidatePath("/admin/delivery-zones");
+    revalidatePath("/api/delivery");
+    revalidatePath("/checkout");
+  }
   if (kind === "review") {
     revalidatePath("/");
     revalidatePath("/farmers");

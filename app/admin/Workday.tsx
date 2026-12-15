@@ -14,20 +14,24 @@ const date = (value: number, options: Intl.DateTimeFormatOptions) =>
 
 export async function Workday({ daily=false, requested }: { daily?: boolean; requested?: string }) {
   const { auth, role, modules } = await requireAdmin();
-  const settings = await readBusinessSettings(auth);
-  if (!settings) return <p role="alert">Could not load the business schedule.</p>;
-  const legacy = settings.city === undefined;
+  // Only the delivery dates depend on business settings.
   const now = Date.now();
-  const cutoff = nextOrderCutoff(now,settings.order_cutoff);
-  const time = date(cutoff,{hour:"numeric",minute:"2-digit",hour12:true}).toUpperCase()+" IST";
   const today = businessDay(new Date(now));
-  const next = requested ?? businessDay(new Date(cutoff+dayMs));
-  const delivery = date(Date.parse(next),{day:"numeric",month:"short"});
   const finance = canManageFinance(role);
-  const [scheduled, current, catalog, payments, receipts, buying] = await Promise.all([
-    readScheduledOperations(auth,next,legacy), readScheduledOperations(auth,today,legacy), readCatalogOverview(auth,role,modules),
+  const summary = Promise.all([
+    readCatalogOverview(auth,role,modules),
     finance ? readPaymentQueue(auth) : null,
     finance && !daily ? auth.rpc("taazivo_finance_report",{p_from:businessDay(new Date(now-6*dayMs)),p_to:today,p_period:"day"}) : null,
+  ]);
+  const settings = await readBusinessSettings(auth);
+  if (!settings) { await summary; return <p role="alert">Could not load the business schedule.</p>; }
+  const legacy = settings.city === undefined;
+  const cutoff = nextOrderCutoff(now,settings.order_cutoff);
+  const time = date(cutoff,{hour:"numeric",minute:"2-digit",hour12:true}).toUpperCase()+" IST";
+  const next = requested ?? businessDay(new Date(cutoff+dayMs));
+  const delivery = date(Date.parse(next),{day:"numeric",month:"short"});
+  const [scheduled, current, [catalog, payments, receipts], buying] = await Promise.all([
+    readScheduledOperations(auth,next,legacy), readScheduledOperations(auth,today,legacy), summary,
     canManageProcurement(role,modules) ? auth.rpc("taazivo_procurement",{p_day:next,p_zone:null}) : null
   ]);
   if (!scheduled || !current) return <p role="alert">Could not load delivery totals. Refresh to retry.</p>;

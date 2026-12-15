@@ -167,7 +167,7 @@ function CategoryAssignments({category,products,categories}:{category:AdminCateg
   </form>;
 }
 
-export function CategoriesTable({categories,products}:{categories:AdminCategory[];products:AdminProduct[]}){
+export function CategoriesTable({categories,counts}:{categories:Pick<AdminCategory,"id"|"name"|"slug"|"parent_id"|"image_url"|"is_active">[];counts:Record<string,number>}){
   const [search,setSearch]=useState("");
   const [parent,setParent]=useState("");
   const [status,setStatus]=useState("");
@@ -182,7 +182,7 @@ export function CategoriesTable({categories,products}:{categories:AdminCategory[
     </div>
     <BulkList kind="category" ids={shown.map(c=>c.id)} key={JSON.stringify([search,parent,status])}>
     <div className="ops-categories">{shown.map(c=>{
-      const count=products.filter(p=>p.category_id===c.id||p.taazivo_product_categories.some(a=>a.category_id===c.id)).length;
+      const count=counts[c.id]??0;
       return <article className="ops-category-card" key={c.id}>
         <SelectRow id={c.id} name={c.name}/>
         <Link href={"/admin/categories/"+c.id} className="admin-card">
@@ -560,10 +560,8 @@ export function ProductsTable({ products, categories, prices }: {
         </div>
       </div>
       {selected.length > 0 && <div className="catalog-admin-toolbar admin-table-toolbar">
-        <b>{selected.length} selected</b>
         <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
         <button className="admin-primary" disabled={pending}>Apply status</button>
-        <button className="admin-secondary" type="button" onClick={() => setSelected([])}>Clear selection</button>
       </div>}
       <Notice state={state} />
     </form>
