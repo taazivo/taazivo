@@ -1,32 +1,52 @@
 import Link from "next/link";
-import { readZones,requireOrders } from "@/lib/orderData";
-import { DeliveryCoverage } from "../../DeliveryCoverage";
-import { AdminMetrics } from "../../OperationSummary";
-import { money } from "@/lib/storefrontCatalog";
+import {readZones,requireOrders} from "@/lib/orderData";
+import {canManageSettings} from "@/lib/adminPermissions";
+import {DeliveryCoverage} from "../../DeliveryCoverage";
+import {AdminMetrics} from "../../OperationSummary";
+import {money} from "@/lib/storefrontCatalog";
 
-export const metadata={title:"Delivery zones"};
-export default async function DeliveryZonesPage() {
-  const {auth}=await requireOrders();
-  const zones=await readZones(auth,true);
+export const metadata={title:"Delivery areas"};
+export default async function DeliveryAreas({searchParams}:{searchParams:Promise<{q?:string;zone?:string;status?:string}>}){
+  const {auth,role}=await requireOrders();
+  const filters=await searchParams;
+  const owner=canManageSettings(role);
+  const [zones,demand]=await Promise.all([readZones(auth,true),owner?auth.from("taazivo_support_messages").select("id",{count:"exact",head:true}).eq("kind","customer").like("body","Join the delivery waitlist (PIN %"):null]);
+  if(zones.error)return <p role="alert">Delivery areas could not be loaded.</p>;
+  const all=zones.data.flatMap(z=>z.rules?.map(r=>({z,r,active:r.enabled&&z.is_active}))??[]);
+  const term=String(filters.q??"").trim().toLowerCase();
+  const visible=all.filter(({z,r,active})=>(!filters.zone||filters.zone===z.id)&&(!filters.status||active===(filters.status==="active"))&&
+    [r.pin,r.locality,z.name,z.city].some(s=>s.toLowerCase().includes(term)));
+  const pins=[...new Set(visible.map(x=>x.r.pin))].sort();
   return <>
-    <div className="admin-page-heading"><div><h1>Service area manager</h1><p>Configure PIN and locality rules, fees, capacity and delivery slots.</p></div>
-      <Link className="admin-primary" href="/admin/delivery-zones/new">Add zone</Link></div>
-    {!zones.error && <AdminMetrics metrics={[
-      { label: "Delivery zones", value: zones.data.length },
-      { label: "Active zones", value: zones.data.filter((zone) => zone.is_active && zone.rules?.some(r=>r.enabled)).length },
-      { label: "Active PIN codes", value: new Set(zones.data.filter((zone) => zone.is_active)
-        .flatMap((zone) => (zone.rules ?? []).filter(r=>r.enabled).map((rule) => rule.pin))).size },
-    ]} />}
-    <DeliveryCoverage />
-    {zones.error?<p role="alert">Zones could not be loaded.</p>:<section className="admin-card catalog-admin-scroll">
-      <table className="catalog-admin-table"><thead><tr><th>Zone</th><th>PIN and locality coverage</th><th>Delivery fee</th><th>Capacity / day</th><th>Status</th></tr></thead>
-        <tbody>{zones.data.map((zone)=><tr key={zone.id}>
-          <td><Link className="admin-text-link" href={`/admin/delivery-zones/${zone.id}`}>{zone.name} · Edit</Link><small>{zone.city}, {zone.state}</small></td>
-          <td>{zone.rules?.length ? <ul className="admin-coverage-rules">{zone.rules.map(({ pin, locality, enabled }) =>
-            <li key={`${pin}:${locality}`}><b>{pin}</b> · {locality || "Select localities"}{!enabled && " · Off"}</li>)}</ul> : "—"}</td><td>₹{money(zone.fee_paise/100)}</td>
-          <td>{zone.capacity??"Unlimited"}</td><td>{zone.is_active && zone.rules?.some(r=>r.enabled)?"Active":"Inactive"}</td>
-        </tr>)}</tbody>
-      </table>{!zones.data.length&&<p>No delivery zones configured.</p>}
-    </section>}
+    <div className="admin-page-heading"><div><h1>Delivery areas</h1><p>Select exact localities under a PIN code.</p></div>
+    <Link className="admin-primary" href="/admin/delivery-zones/new">+ Add PIN code</Link></div>
+    <AdminMetrics metrics={[
+      {label:"Configured PINs",value:new Set(all.map(x=>x.r.pin)).size,description:"Postal directory lookup"},
+      {label:"Active localities",value:all.filter(x=>x.active).length,description:"Approved explicitly"},
+      {label:"Delivery zones",value:zones.data.length,description:"Configured zones"},
+      ...(owner?[{label:"Area requests",value:demand?.count,description:"Waitlist messages",href:"/admin/area-demand"}]:[])
+    ]}/>
+    <nav className="ops-tabs"><Link href="/admin/delivery-zones" aria-current="page">Service areas</Link>{owner&&<Link href="/admin/area-demand">Area demand</Link>}</nav>
+    <form className="admin-card ops-filter">
+      <input name="q" type="search" aria-label="Search delivery areas" placeholder="Search PIN, locality or zone" defaultValue={filters.q}/>
+      <select name="zone" aria-label="Zone" defaultValue={filters.zone}><option value="">All zones</option>{zones.data.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select>
+      <select name="status" aria-label="Status" defaultValue={filters.status}><option value="">All statuses</option><option value="active">Active</option><option value="off">Disabled</option></select>
+      <button className="admin-secondary">Filters</button>
+    </form>
+    {pins.map(pin=>{
+      const rows=visible.filter(x=>x.r.pin===pin);
+      return <details className="admin-card ops-block" key={pin} open={pins.length<5||pin===pins[0]}>
+        <summary><b>{pin} • {[...new Set(rows.map(({z})=>z.city+", "+z.state))].join(" / ")}</b> · {rows.length} configured</summary>
+        <div className="catalog-admin-scroll"><table><thead><tr>{["Locality","Delivery zone","Fee","Min. order","Free above","Status",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{rows.map(({r,z,active})=>{
+          const free=r.free_above_paise??z.free_above_paise;
+          return <tr key={r.id??z.id+r.locality}><td>{r.locality||"Locality required"}</td><td>{z.name}</td><td>₹{money((r.fee_paise??z.fee_paise)/100)}</td>
+            <td>₹{money((r.minimum_paise??z.minimum_paise)/100)}</td><td>{free==null?"—":"₹"+money(free/100)}</td>
+            <td>{active?"Active":"Disabled"}</td><td><Link href={"/admin/delivery-zones/"+z.id+"?pin="+pin}>Edit →</Link></td></tr>;
+        })}</tbody></table></div></details>;
+    })}
+    {!pins.length&&<p>No localities match these filters.</p>}
+    {zones.data.filter(z=>!z.rules?.length).map(z=><Link className="ops-priority" key={z.id} href={"/admin/delivery-zones/"+z.id}>{z.name} · Configure localities</Link>)}
+    <details className="ops-block"><summary>Test an address</summary><DeliveryCoverage/></details>
   </>;
 }

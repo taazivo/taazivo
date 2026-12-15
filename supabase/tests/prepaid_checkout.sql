@@ -64,7 +64,12 @@ begin
  order_id:=public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted);
  if public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
  if exists(select from public.taazivo_orders) then raise exception 'Unpaid order created'; end if;
+ begin perform public.taazivo_mark_checkout_paid(order_id,'');
+ raise exception 'Empty claim accepted'; exception when invalid_parameter_value then null; end;
  perform public.taazivo_mark_checkout_paid(order_id,'TESTUTR12345');
+ perform public.taazivo_mark_checkout_paid(order_id,'testutr12345');
+ begin perform public.taazivo_mark_checkout_paid(order_id,'CHANGED12345');
+ raise exception 'Claim overwritten'; exception when invalid_parameter_value then null; end;
  perform public.taazivo_save_address(addr,payload||'{"house":"99"}',false);
  assert public.taazivo_checkout_session_view(order_id)#>>'{address_snapshot,house}'='14';
  perform set_config('taazivo_test.session',order_id::text,true);
@@ -104,6 +109,8 @@ begin
  quote:=public.taazivo_checkout_quote(address,lines);
  assert (quote->>'delivery_date')::date=(select delivery_date+1 from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid);
  saved:=public.taazivo_start_checkout_session(address,lines,'Morning',gen_random_uuid(),quote);
+ begin perform public.taazivo_mark_checkout_paid(saved,'testutr12345');
+ raise exception 'Duplicate claim allowed'; exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.late_order',saved::text,true);
 end $$;
 

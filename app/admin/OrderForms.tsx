@@ -12,13 +12,14 @@ function Notice({state}:{state:State}) {
     {state.success&&<p className="admin-success" role="status">{state.success}</p>}</>;
 }
 
-export function ZoneForm({zone,agents}:{zone?:DeliveryZone;agents:DeliveryAgent[]}) {
+export function ZoneForm({zone,agents,initialPin}:{initialPin?:string;zone?:DeliveryZone;agents:DeliveryAgent[]}) {
   const [state,action,pending]=useActionState(saveDeliveryZone,{});
-  return <form className="admin-card catalog-admin-form" action={action} onReset={e=>e.preventDefault()}>
+  return <form className="ops-split ops-zone" action={action} onReset={e=>e.preventDefault()}>
     <input name="id" type="hidden" value={zone?.id??""}/>
-    <div className="catalog-admin-fields">
+    <section className="admin-card catalog-admin-fields"><h2 className="catalog-admin-wide">1. Select available postal areas</h2><ZoneAreas zone={zone} agents={agents} initialPin={initialPin}/></section>
+    <section className="admin-card catalog-admin-form"><h2>2. Delivery settings</h2>
       <label>Zone name<input required name="name" maxLength={100} defaultValue={zone?.name??""}/></label>
-      <ZoneAreas zone={zone} agents={agents}/>
+
       <label>Delivery fee (₹)<input required name="fee" inputMode="decimal" defaultValue={(zone?.fee_paise??0)/100}/></label>
       <label>Minimum subtotal (₹)<input required name="minimum" inputMode="decimal" defaultValue={(zone?.minimum_paise??0)/100}/></label>
       <label>Free delivery above (₹)<input name="free_above" inputMode="decimal" defaultValue={zone?.free_above_paise==null?"":zone.free_above_paise/100}/></label>
@@ -29,8 +30,7 @@ export function ZoneForm({zone,agents}:{zone?:DeliveryZone;agents:DeliveryAgent[
       <label className="catalog-admin-check"><input type="checkbox" name="is_active" defaultChecked={zone?.is_active}/>Active zone</label>
       <label>Delivery slots, one per line<textarea name="slots" required rows={3} maxLength={1000} defaultValue={zone?.slots.join("\n")??"Standard delivery"}/></label>
       <label>Delivery holidays, one date per line<textarea name="holidays" rows={3} maxLength={3000} placeholder="YYYY-MM-DD" defaultValue={zone?.holidays.join("\n")??""}/></label>
-    </div>
-    <Notice state={state}/><button className="admin-primary" disabled={pending}>{pending?"Saving…":"Save zone"}</button>
+    <Notice state={state}/><button className="admin-primary" disabled={pending}>{pending?"Saving…":"Save selected areas"}</button></section>
   </form>;
 }
 

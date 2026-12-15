@@ -168,3 +168,4 @@
 .admin-frame[data-operations] .ops-split .admin-stat-list {display:grid;grid-template-columns:1fr}
 .admin-frame[data-operations] .ops-split .admin-stat-list>div {display:flex;justify-content:space-between}
 .admin-frame[data-operations] .admin-tabbar button {border-radius:7px}
+.admin-frame[data-operations] .ops-zone {align-items:start}.ops-zone .catalog-admin-fields{align-content:start}

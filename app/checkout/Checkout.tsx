@@ -10,7 +10,7 @@ import { addressText, deliveryDate, type Address, type CartRequest, type Checkou
 import { reviewCheckout, submitOrder } from "./actions";
 
 export function Checkout({addresses}:{addresses:Address[]}) {
-  const { cart,removeCartItems }=useStore();
+  const { cart }=useStore();
   const { items,loading,error:catalogError }=useStorefrontCatalog();
   const [addressId,setAddress]=useState(addresses.find(({is_default})=>is_default)?.id ?? addresses[0]?.id ?? "");
   const [review,setReview]=useState<{quote:CheckoutQuote; signature:string; requestKey:string}|null>(null);
@@ -64,6 +64,7 @@ export function Checkout({addresses}:{addresses:Address[]}) {
           if (result.changed) setReview(null);
           return;
         }
+        try { sessionStorage.setItem("checkout:"+result.id, JSON.stringify(cart)); } catch { /* Keep the basket if session storage is unavailable. */ }
         router.push(`/checkout/pay/${result.id}`);
       } catch {setError("Payment could not be started. Retry this checkout.");}
     });

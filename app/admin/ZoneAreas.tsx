@@ -16,12 +16,12 @@ const prices = [
 ] as const;
 export function ZoneAreas({
   zone,
-  agents,
+  agents,initialPin,
 }: {
-  zone?: DeliveryZone;
+  zone?: DeliveryZone; initialPin?:string;
   agents: DeliveryAgent[];
 }) {
-  const [pin, setPin] = useState(zone?.rules?.[0]?.pin ?? "");
+  const [pin, setPin] = useState(initialPin && validPin(initialPin)? initialPin : zone?.rules?.[0]?.pin ?? "");
   const [rules, setRules] = useState(
     zone?.rules?.filter((r) => r.locality) ?? [],
   );

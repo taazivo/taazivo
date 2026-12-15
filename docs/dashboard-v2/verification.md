@@ -21,3 +21,9 @@ D2–17 have 1440 px full-page Chrome captures in screens/. The initial pass sho
 The directory now includes customers without orders, and excludes staff-only identities. Customer CSV is restricted to the owner. The new membership RPC adds and removes additional categories in one transaction. Primary membership is protected. The directory and membership tests bring the SQL total to 14.
 
 Open differences include a search field plus explicit Apply in orders, the existing order progress control, an inactive product state instead of separate draft and archive states, a modal media picker, compact pack editing, an additional date toolbar, and a combined pack selector. The preview links to the live product instead of adding items to a staff cart. True file upload, production data parity, permission variants, all form interactions and full responsive acceptance are still open.
+
+## Delivery and payment initiation
+
+D18 shows PIN groups and filters, D19 postal selection and fee settings, D20 confirmed orders by locality and D21 the empty demand state. Captures use the local postal directory. The D19 mobile form stacks vertically. Differences include the extra schedule fields, collapsible address test and batch controls, and a separate address setup link. Demand deferral and populated demand acceptance are open.
+
+The payment page now offers QR download and merchant copy. It hides payment actions after a claim. Checkout remembers the submitted basket in this tab and removes only unchanged lines after a successful claim. The reference is required, immutable and repeat-safe for the customer. Node tests cover encoded merchant and amount and cart changes. SQL covers blank, replaced and reused references. Real app switching, browser clipboard permissions and device QR scans remain unverified.
