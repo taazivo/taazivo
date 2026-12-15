@@ -15,7 +15,7 @@ export const orderTransitions: Record<OrderStatus, OrderStatus[]> = {
 };
 export type Address = {
   id: string; full_name: string; phone: string; house: string; building: string; street: string; landmark: string;
-  locality: string; city: string; state: string; pin: string; kind: "Home" | "Work" | "Other";
+  locality_id: string | null; locality: string; city: string; state: string; pin: string; kind: "Home" | "Work" | "Other";
   instructions: string; latitude?: number | null; longitude?: number | null; is_default: boolean;
 };
 export type AddressSnapshot = Omit<Address,"id" | "is_default">;
@@ -32,7 +32,7 @@ export type DeliveryZone = {
   id: string; name: string; city: string; state: string; is_active: boolean; rules?: DeliveryRule[];
   slots: string[]; holidays: string[]; agent_ids: string[]; capacity: number | null; fee_paise: number; minimum_paise: number; free_above_paise: number | null;
 };
-export type DeliveryRule = { pin: string; locality: string; zone_id?: string };
+export type DeliveryRule = { pin: string; locality: string; id?: string; enabled: boolean; fee_paise?: number|null; minimum_paise?: number|null; free_above_paise?: number|null; capacity?: number|null; slot?: string|null; agent_id?: string|null; zone_id?: string };
 export type DeliveryAgent = { id: string; name: string };
 export type Operations = { agent_id: string | null; delivery_sequence: number | null; internal_notes: string };
 export type Order = {

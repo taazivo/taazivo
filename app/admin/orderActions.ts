@@ -15,6 +15,7 @@ function refreshOrders() {
   revalidatePath("/admin","layout");
   revalidatePath("/account/orders");
   revalidatePath("/api/delivery");
+  revalidatePath("/checkout");
 }
 const parseOptional=(text:string)=>text?parsePaise(text):null;
 
@@ -25,13 +26,15 @@ export async function saveDeliveryZone(_:State,form:FormData):Promise<State> {
   const name=get(form,"name"),city=get(form,"city"),state=get(form,"state");
   const fee=get(form,"fee"),minimum=get(form,"minimum"),threshold=get(form,"free_above"),cap=get(form,"capacity");
   const fee_paise=parsePaise(fee),minimum_paise=parsePaise(minimum),free_above_paise=parseOptional(threshold);
-  const rules=get(form,"rules").split(/\r?\n/).filter((line)=>line.trim()).map((line)=>{
-    const [pin,...locality]=line.split(",");
-    return {pin:pin.trim(),locality:locality.join(",").trim()};
-  });
+  let rules: import("@/lib/orderModel").DeliveryRule[];
+  try {
+    rules=JSON.parse(get(form,"rules"));
+    if (!Array.isArray(rules)||rules.some(r=>!r||typeof r.pin!=="string"||typeof r.locality!=="string"||!r.locality.trim())) throw Error();
+  } catch {return {error:"Select valid localities."};}
+  if(!rules.length) return {error:"Select at least one locality."};
   const slots=[...new Set(get(form,"slots").split(/\r?\n/).map((line)=>line.trim()).filter(Boolean))];
   const holidays=get(form,"holidays").split(/[\s,]+/).filter(Boolean);
-  const agent_ids=form.getAll("agents");
+  const agent_ids=form.getAll("agents").filter(Boolean);
   if ((id&&!isCmsId(id)) || [name,city,state].some((value)=>!value||value.length>100) ||
     fee_paise===null || fee_paise>100000 || minimum_paise===null || minimum_paise>10000000 ||
     (threshold && (free_above_paise===null || free_above_paise>10000000)) ||
@@ -91,4 +94,22 @@ export async function manageBatches(_:State,form:FormData):Promise<State> {
   if(result.error)return {error:rpcError(result.error)};
   refreshOrders();
   return {success:zone?"Delivery batch is ready.":`Closed ${result.data} due ${result.data===1?"batch":"batches"}.`};
+}
+
+export async function archiveRecord(_:State, form:FormData):Promise<State>{
+ const auth=await orderActionAccess();
+ const kind=get(form,"kind"), id=get(form,"id");
+ if(!auth || !isCmsId(id) || !["order","zone"].includes(kind)) return {error:"Invalid record or permission."};
+ const {error}=await auth.rpc("taazivo_archive",{p_kind:kind,p_id:id});
+ if(error)return {error:rpcError(error)};
+ refreshOrders();
+ redirect(kind==="zone"?"/admin/delivery-zones":"/admin/orders");
+}
+
+export async function postalAreas(pin:string){
+ if(!validPin(pin))return null;
+ const auth=await orderActionAccess();
+ if(!auth)return null;
+ const {data,error}=await auth.from("taazivo_postal_areas").select("office,district,state").eq("pin",pin).order("office");
+ return error ? null : data as {office:string;district:string;state:string}[];
 }

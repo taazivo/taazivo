@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
@@ -37,14 +38,14 @@ const fetchLive = unstable_cache(async (): Promise<LiveCms> => {
   };
 }, ["taazivo-live-website"], { tags: [cmsCacheTag], revalidate: 60 });
 
-export async function readLiveCms() {
+export const readLiveCms = cache(async () => {
   try { return await fetchLive(); }
   catch (error) {
     // The existing storefront is the fallback while the CMS storage is unavailable.
     if ((error as { code?: string })?.code !== "PGRST205") console.warn("CMS live content unavailable");
     return emptyLiveCms;
   }
-}
+});
 
 export async function requireCmsEditor() {
   const viewer = await readAdminAccess();

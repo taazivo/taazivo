@@ -13,10 +13,12 @@ export async function openTicket(_: ActionState, form: FormData): Promise<Action
   const request = field(form, "request");
   const category = field(form, "category") || "general";
   if (!isCmsId(request) || (order && !isCmsId(order))) return { error: "Check the selected order and try again." };
+  const waitlist=field(form,"waitlist");
+  const body=/^Join the delivery waitlist \(PIN [1-9][0-9]{5}\)$/.test(waitlist) ? waitlist+": "+field(form,"message") : field(form,"message");
   const { data, error } = await auth.rpc("taazivo_open_ticket", {
     p_request: request, p_order: order || null, p_category: category,
     p_name: field(form, "name") || (user ? "Taazivo customer" : ""), p_email: field(form, "email"),
-    p_phone: field(form, "phone"), p_body: field(form, "message"),
+    p_phone: field(form, "phone"), p_body: body,
   });
   if (error) return { error: error.code === "22023" ? error.message : "Could not submit your message. Check the details and try again." };
   revalidatePath("/account/support");

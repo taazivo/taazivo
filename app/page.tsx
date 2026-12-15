@@ -129,7 +129,7 @@ export default function Home() {
             {deals.map((product) => (
               <article key={product.id} className="home-deal">
                 <span className="home-discount"><ArrowDown />{Math.abs(percentChange(product))}%</span>
-                <a className="home-deal-photo" href={productUrl(product)} aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" /></a>
+                <a className="home-deal-photo" href={productUrl(product)} aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" decoding="async" /></a>
                 <h3><a href={productUrl(product)}>{productName(product)}</a></h3>
                 <div className="home-deal-prices"><strong>₹{money(product.price)}<small>/{unitName(product)}</small></strong><del>₹{money(product.previousPrice)}/{unitName(product)}</del></div>
                 <div className="home-deal-bottom">

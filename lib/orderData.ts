@@ -39,8 +39,11 @@ export function readCustomerOrders(auth: OrderAuth, customerId: string, id?: str
     query.order("created_at",{ascending:false}).limit(limit).returns<Order[]>();
 }
 
-export function readZones(auth: OrderAuth) {
-  return auth.from("taazivo_delivery_zones").select("*,rules:taazivo_delivery_rules(pin,locality)").order("name").returns<DeliveryZone[]>();
+export function readZones(auth: OrderAuth, details=false, id?: string) {
+  let query=auth.from("taazivo_delivery_zones").select(details ? "*,rules:taazivo_delivery_rules(*)" : "*");
+  if(details)query=query.is("archived_at",null);
+  if(id)query=query.eq("id",id);
+  return query.order("name").returns<DeliveryZone[]>();
 }
 
 export async function readAgents(auth: OrderAuth) {
@@ -56,7 +59,7 @@ export { isoDay };
 export async function listStaffOrders(auth: OrderAuth, filters: OrderFilters, options: { size?: number; page?: number; confirmedOnly?: boolean } = {}) {
   const size = options.size ?? 35;
   const page = options.page ?? 1;
-  let query = auth.from("taazivo_orders").select(`${orderColumns},ops:taazivo_order_ops${isCmsId(filters.agent) ? "!inner" : ""}(agent_id,delivery_sequence)`, { count:"exact" });
+  let query = auth.from("taazivo_orders").select(`${orderColumns},ops:taazivo_order_ops${isCmsId(filters.agent) ? "!inner" : ""}(agent_id,delivery_sequence)`, { count:"exact" }).is("archived_at",null);
   if (isCmsId(filters.zone)) query = query.eq("zone_id",filters.zone);
   if (isCmsId(filters.batch)) query = query.eq("batch_id",filters.batch);
   if (isCmsId(filters.agent)) query = query.eq("ops.agent_id",filters.agent);

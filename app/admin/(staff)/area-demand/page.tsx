@@ -18,9 +18,10 @@ export default async function AreaDemandPage({ searchParams }: {
   const dates = readReportDates(await searchParams);
   const start = new Date(`${dates.from}T00:00:00+05:30`).toISOString();
   const end = new Date(Date.parse(`${dates.to}T00:00:00+05:30`) + 86_400_000).toISOString();
-  const zones = await readZones(auth);
+  const zones = await readZones(auth,true);
   const zonePins = new Set(zones.data?.filter(({ is_active }) => is_active)
-    .flatMap(({ rules }) => rules?.map(({ pin }) => pin) ?? []));
+    .flatMap(({ rules }) => rules?.filter(r=>r.enabled).map(({ pin }) => pin) ?? []));
+  const requestedAreas = new Map<string,Set<string>>();
   const groups = new Map<string, Set<string>>();
   const pageSize = 500;
   for (let offset = 0; !dates.error; offset += pageSize) {
@@ -32,6 +33,9 @@ export default async function AreaDemandPage({ searchParams }: {
     for (const entry of data) {
       const pin = requestedPin.exec(entry.body)?.[1];
       if (!pin) continue;
+      const names=requestedAreas.get(pin)??new Set<string>();
+      names.add(entry.body.replace(requestedPin,"").trim().slice(0,100));
+      requestedAreas.set(pin,names);
       const tickets = groups.get(pin) ?? new Set<string>();
       tickets.add(entry.ticket_id);
       groups.set(pin, tickets);
@@ -56,7 +60,7 @@ export default async function AreaDemandPage({ searchParams }: {
       ]} />
       <section className="admin-card admin-data-status"><h2>Requested PIN codes</h2>
         {ranking.length ? <ul className="admin-area-bars">{ranking.map(([pin, tickets]) => <li key={pin}>
-          <div><strong>{pin}</strong><span>{tickets.size} {tickets.size === 1 ? "request" : "requests"}</span></div>
+          <div><strong>{pin}</strong><small>{[...(requestedAreas.get(pin)??[])].join(", ")}</small><span>{tickets.size} {tickets.size === 1 ? "request" : "requests"}</span></div>
           <progress className="admin-progress" aria-label={`Requests for PIN ${pin}`} value={tickets.size} max={max} />
           <details><summary>View requests</summary><ul>{[...tickets].map((id) => <li key={id}><Link className="admin-text-link" href={`/admin/support/${id}`}>Open request {id.slice(0, 8)}</Link></li>)}</ul></details>
         </li>)}</ul> : <p>No delivery waitlist requests with a PIN in this period.</p>}

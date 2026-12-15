@@ -1,5 +1,6 @@
 "use client";
 
+import { ZoneAreas } from "./ZoneAreas";
 import { useActionState } from "react";
 import { assignArea,manageBatches,saveDeliveryZone,updateOrders } from "./orderActions";
 import { orderCsvRows,orderStatuses,orderTransitions,type DeliveryAgent,type DeliveryZone,type Order } from "@/lib/orderModel";
@@ -13,24 +14,19 @@ function Notice({state}:{state:State}) {
 
 export function ZoneForm({zone,agents}:{zone?:DeliveryZone;agents:DeliveryAgent[]}) {
   const [state,action,pending]=useActionState(saveDeliveryZone,{});
-  return <form className="admin-card catalog-admin-form" action={action}>
+  return <form className="admin-card catalog-admin-form" action={action} onReset={e=>e.preventDefault()}>
     <input name="id" type="hidden" value={zone?.id??""}/>
     <div className="catalog-admin-fields">
       <label>Zone name<input required name="name" maxLength={100} defaultValue={zone?.name??""}/></label>
-      <label>City<input required name="city" maxLength={100} defaultValue={zone?.city??""}/></label>
-      <label>State<input required name="state" maxLength={100} defaultValue={zone?.state??""}/></label>
+      <ZoneAreas zone={zone} agents={agents}/>
       <label>Delivery fee (₹)<input required name="fee" inputMode="decimal" defaultValue={(zone?.fee_paise??0)/100}/></label>
       <label>Minimum subtotal (₹)<input required name="minimum" inputMode="decimal" defaultValue={(zone?.minimum_paise??0)/100}/></label>
       <label>Free delivery above (₹)<input name="free_above" inputMode="decimal" defaultValue={zone?.free_above_paise==null?"":zone.free_above_paise/100}/></label>
       <label>Daily order capacity<input name="capacity" type="number" min={1} max={10000} defaultValue={zone?.capacity??""} placeholder="No limit"/></label>
-      <label>Delivery agents<select name="agents" multiple size={3} defaultValue={zone?.agent_ids??[]}>
+      <label>Default delivery agent<select name="agents" defaultValue={zone?.agent_ids[0]??""}><option value="">Unassigned</option>
         {agents.map(({id,name})=><option key={id} value={id}>{name}</option>)}
       </select></label>
       <label className="catalog-admin-check"><input type="checkbox" name="is_active" defaultChecked={zone?.is_active}/>Active zone</label>
-      <label className="catalog-admin-wide">Service rules, one PIN and optional locality per line
-        <textarea rows={4} name="rules" required maxLength={16000} defaultValue={zone?.rules?.map((rule)=>rule.locality?`${rule.pin}, ${rule.locality}`:rule.pin).join("\n")??""}/>
-        <small>Use a PIN alone to serve every locality under it. Add a comma and locality for an exact match.</small>
-      </label>
       <label>Delivery slots, one per line<textarea name="slots" required rows={3} maxLength={1000} defaultValue={zone?.slots.join("\n")??"Standard delivery"}/></label>
       <label>Delivery holidays, one date per line<textarea name="holidays" rows={3} maxLength={3000} placeholder="YYYY-MM-DD" defaultValue={zone?.holidays.join("\n")??""}/></label>
     </div>
@@ -46,9 +42,9 @@ export function OrderUpdate({order,zones,agents}:{order:Order;zones:DeliveryZone
     <div className="catalog-admin-fields">
       <label>Status<select name="status" defaultValue=""><option value="">Keep {orderStatuses[order.status]}</option>
         {orderTransitions[order.status].filter((status) => status !== "confirmed" || order.payment_method !== "upi" || order.payment_status === "collected").map((status)=><option value={status} key={status}>{orderStatuses[status]}</option>)}</select></label>
-      <label>Zone correction<select name="zone_id" defaultValue=""><option value="">Keep assigned zone</option>
+      {!order.address_snapshot.locality_id && <label>Zone correction<select name="zone_id" defaultValue=""><option value="">Keep assigned zone</option>
         {zones.filter((zone)=>zone.is_active && zone.id!==order.zone_id).map(({id,name})=><option value={id} key={id}>{name}</option>)}
-      </select></label>
+      </select></label>}
       <label>Delivery agent<select name="agent_id" defaultValue={order.ops?.agent_id??"unassigned"}><option value="unassigned">Unassigned</option>
         {agents.map(({id,name})=><option value={id} key={id}>{name}</option>)}</select></label>
       <label>Delivery sequence<input type="number" name="sequence" defaultValue={order.ops?.delivery_sequence??""} min={1}/></label>

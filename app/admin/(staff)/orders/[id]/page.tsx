@@ -1,3 +1,4 @@
+import { Archive } from "../../../Archive";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isCmsId } from "@/lib/cmsModel";
@@ -56,6 +57,7 @@ export default async function StaffOrderPage({params,searchParams}:{params:Promi
           {!packing&&<td>₹{money(item.price_paise/100)}</td>}</tr>)}</tbody></table>
     </section>
     {!mode&&<div className="admin-data-status order-no-print">
+      <Archive kind="order" id={order.id} blocked={!["cancelled","delivered"].includes(order.status)}/>
       <OrderUpdate key={order.updated_at} order={order} zones={zones.data} agents={agents.data}/>
       <section className="admin-card admin-data-status"><h2>Status history</h2><ul className="order-history-list">{history.data.map((event)=>
         <li key={event.id}>{event.from_status?`${orderStatuses[event.from_status as OrderStatus]} → `:""}{orderStatuses[event.to_status as OrderStatus]} · {indiaDateTime(event.created_at)} IST</li>)}</ul></section>

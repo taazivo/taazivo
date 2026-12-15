@@ -5,42 +5,26 @@ import type { storefrontAuth } from "./storefrontAuth";
 
 type Auth = NonNullable<Awaited<ReturnType<typeof storefrontAuth>>>;
 
-type ScheduledOrder = {
-  id: string;
-  zone_id: string;
-  status: OrderStatus;
-  payment_status: string;
-  total_paise: number;
-  ops: { agent_id: string | null } | null;
-};
+type ScheduleRow = {zone_id:string;status:OrderStatus;n:number;unassigned:number;pending:number};
 
 export const readScheduledOperations = cache(async (auth: Auth, day: string) => {
-  const orders: ScheduledOrder[] = [];
-  const pageSize = 500;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await auth.from("taazivo_orders")
-      .select("id,zone_id,status,payment_status,total_paise,ops:taazivo_order_ops(agent_id)")
-      .eq("delivery_date", day).neq("status", "cancelled").order("id")
-      .range(offset, offset + pageSize - 1).returns<ScheduledOrder[]>();
-    if (error) return null;
-    orders.push(...data);
-    if (data.length < pageSize) break;
-  }
-
+  const {data,error}=await auth.rpc("taazivo_schedule_summary",{p_day:day});
+  if(error||!Array.isArray(data)) return null;
   const zones = new Map<string, number>();
   const counts: Partial<Record<OrderStatus, number>> = {};
   let unassigned = 0;
   let pendingPaise = 0;
-  for (const order of orders) {
-    counts[order.status] = (counts[order.status] ?? 0) + 1;
-    if (order.status === "new") continue;
-    zones.set(order.zone_id, (zones.get(order.zone_id) ?? 0) + 1);
-    if (order.status === "delivered" || order.status === "replacement_requested") continue;
-    if (!order.ops?.agent_id) unassigned++;
-    if (order.payment_status === "pending") pendingPaise += order.total_paise;
+  let confirmed=0;
+  for (const row of data as ScheduleRow[]) {
+    counts[row.status]=(counts[row.status]??0)+row.n;
+    if(row.status==="new") continue;
+    confirmed+=row.n;
+    zones.set(row.zone_id,(zones.get(row.zone_id)??0)+row.n);
+    unassigned+=row.unassigned;
+    pendingPaise+=row.pending;
   }
   const count = (status: OrderStatus) => counts[status] ?? 0;
-  const confirmed = orders.length - count("new");
+
   const delivered = count("delivered") + count("replacement_requested");
   const dispatched = delivered + count("out_for_delivery");
   const packed = dispatched + count("packed") + count("ready_for_dispatch");

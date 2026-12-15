@@ -32,7 +32,7 @@ export default async function AdminOverview() {
     managesOrders ? readScheduledOperations(auth, tomorrow) : null,
     managesOrders ? readZones(auth) : null,
     seesFinance ? auth.rpc("taazivo_finance_report", { p_from: today, p_to: today, p_period: "day" }) : null,
-    seesFinance ? auth.rpc("taazivo_finance_report", { p_from: weekStart, p_to: today, p_period: "day" }) : null,
+    seesFinance && !managesOrders ? auth.rpc("taazivo_finance_report", { p_from: weekStart, p_to: today, p_period: "day" }) : null,
     managesOrders ? auth.from("taazivo_orders").select("id", { count: "exact", head: true }).eq("status", "new") : null,
     managesOrders ? auth.rpc("taazivo_admin_order_value") : null,
     isField ? readProcurement(auth, tomorrow) : null,

@@ -3,7 +3,7 @@ import { readPublicCatalog, readPublicCategories } from "@/lib/publicCatalogData
 
 export const dynamic = "force-dynamic";
 
-const publicCache = { headers: { "Cache-Control": "public, max-age=0, s-maxage=20, stale-while-revalidate=40" } };
+const publicCache = { headers: { "Cache-Control": "public, max-age=15, s-maxage=20, stale-while-revalidate=40" } };
 
 export async function GET(request: Request) {
   try {

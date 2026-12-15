@@ -39,7 +39,7 @@ export function Checkout({addresses}:{addresses:Address[]}) {
   const signature=JSON.stringify([addressId,prepared.lines]);
   const quote=review?.signature===signature ? review.quote : null;
   const cartSize=Object.keys(cart).length;
-  const ready=Boolean(address && prepared.lines.length && !prepared.unavailable && !loading && !catalogError);
+  const ready=Boolean(address?.locality_id && prepared.lines.length && !prepared.unavailable && !loading && !catalogError);
 
   function reviewOrder() {
     setError("");
@@ -76,6 +76,7 @@ export function Checkout({addresses}:{addresses:Address[]}) {
           {addresses.map((entry)=><option key={entry.id} value={entry.id}>{entry.kind} · {entry.locality} · {entry.pin}{entry.is_default?" (default)":""}</option>)}
         </select></label>
         {address && <p>{address.full_name}<br/>{addressText(address)}</p>}
+        {address&&!address.locality_id&&<p role="alert">Edit this saved address and select your locality to continue.</p>}
         <Link className="home-text-link" href="/account/addresses?from=checkout">Manage addresses</Link>
         <button type="submit" className="home-button home-secondary" disabled={pending||!ready}>{pending&&!quote ? "Checking…" : "Review delivery and total"}</button>
       </form> : <><p>Add a delivery address to check serviceability.</p><Link className="home-button home-primary" href="/account/addresses?from=checkout">Add an address</Link></>}

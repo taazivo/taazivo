@@ -30,7 +30,7 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
     switch(grouping) {
       case "city":return order.address_snapshot.city;
       case "pin":return order.address_snapshot.pin;
-      case "locality":return order.address_snapshot.locality;
+      case "locality":return order.address_snapshot.locality_id ?? order.address_snapshot.pin+" "+order.address_snapshot.locality;
       case "building":return order.address_snapshot.building || "No society listed";
       case "delivery":return order.delivery_date;
       case "agent":return agentNames.get(order.ops?.agent_id??"")??"Unassigned";
@@ -63,7 +63,7 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
       <ExportOrders orders={Array.from(grouped.values()).flat()} zones={zones.data} agents={agents.data}/>
     </div>}
     {!table&&<div className={manifest?"":"order-area-grid"}>{[...grouped.entries()].map(([key,group])=>{
-      const label=grouping==="zone"?zoneNames.get(key)??"Unknown zone":key;
+      const label=grouping==="zone"?zoneNames.get(key)??"Unknown zone":grouping==="locality"?group[0].address_snapshot.locality:key;
       const sorted=[...group].sort((a,b)=>(a.ops?.delivery_sequence??Number.MAX_SAFE_INTEGER)-(b.ops?.delivery_sequence??Number.MAX_SAFE_INTEGER));
       const pins=[...new Set(group.map((order)=>order.address_snapshot.pin))];
       const count=(status:string)=>group.filter((order)=>order.status===status).length;
@@ -82,7 +82,7 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
         {manifest?<ol className="order-manifest">
           {sorted.map((order)=><li key={order.id}><strong>{order.order_number} · {order.address_snapshot.full_name}</strong>
             <p>{order.address_snapshot.phone} · {addressText(order.address_snapshot)}</p>
-            {manifest==="manifest"&&<p>{order.delivery_date} · {order.delivery_slot} · Stop {order.ops?.delivery_sequence??"—"} · COD {order.payment_status==="pending"?`₹${money(order.total_paise/100)}`:"collected"}</p>}
+            {manifest==="manifest"&&<p>{order.delivery_date} · {order.delivery_slot} · Stop {order.ops?.delivery_sequence??"—"} · {order.payment_method==="upi"?"Prepaid UPI":"Legacy COD"} · {order.payment_status}</p>}
             {order.address_snapshot.instructions&&<p>{order.address_snapshot.instructions}</p>}
           </li>)}</ol>:<>
           <details><summary>View {group.length} orders</summary><OrderTable orders={sorted} zones={zones.data} agents={agents.data}/></details>
