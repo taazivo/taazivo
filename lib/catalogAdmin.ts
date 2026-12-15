@@ -37,13 +37,13 @@ export function businessDay(date = new Date()) {
 
 export async function requireCatalog() {
   const viewer = await requireAdmin();
-  if (!canReadCatalog(viewer.role)) notFound();
+  if (!canReadCatalog(viewer.role,viewer.modules)) notFound();
   return viewer;
 }
 
 export async function catalogActionAccess() {
   const viewer = await findAdminAccess(await storefrontAuth());
-  return viewer.state === "staff" && canReadCatalog(viewer.role) ? viewer.auth : null;
+  return viewer.state === "staff" && canReadCatalog(viewer.role,viewer.modules) ? viewer.auth : null;
 }
 
 export async function readAdminCatalog(auth: CatalogAuth) {

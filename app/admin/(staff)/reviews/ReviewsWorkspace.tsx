@@ -31,16 +31,17 @@ export function ReviewsWorkspace({
   products,
   mediaImages,
   initialStatus,
-  initialSearch,
+  initialSearch,initialRating,initialTarget,
 }: {
   reviews: AdminReviewItem[];
   products: { slug: string; name: string }[];
   mediaImages: PickerImage[];
   initialStatus: string;
-  initialSearch: string;
+  initialSearch: string;initialRating?:string;initialTarget?:string;
 }) {
   const [editing, setEditing] = useState<AdminReviewItem | null>(null);
   const [creating, setCreating] = useState(false);
+  const [preview,setPreview]=useState({name:"",city:"",text:"",rating:"5"});
   const [photo, setPhoto] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -69,7 +70,7 @@ export function ReviewsWorkspace({
       setCreating(false);
       router.refresh();
     }
-  }, [creating, addState, router]);
+  }, [addState, router]);
 
   useEffect(() => {
     if (editing && editState.message) {
@@ -77,10 +78,11 @@ export function ReviewsWorkspace({
       setEditing(null);
       router.refresh();
     }
-  }, [editing, editState, router]);
+  }, [editState, router]);
 
   function openNew() {
     setEditing(null);
+    setPreview({name:"",city:"",text:"",rating:"5"});
     setPhoto("");
     setUploadError("");
     setCreating(true);
@@ -88,6 +90,7 @@ export function ReviewsWorkspace({
 
   function openEdit(review: AdminReviewItem) {
     setCreating(false);
+    setPreview({name:review.author_name,city:review.author_location,text:review.body,rating:String(review.rating)});
     setPhoto(review.author_photo || "");
     setUploadError("");
     setEditing(review);
@@ -149,20 +152,15 @@ export function ReviewsWorkspace({
         </button>
       </div>
 
-      <form className="admin-card catalog-admin-toolbar" style={{ marginBottom: "14px" }} method="get" action="/admin/reviews" key={`${initialStatus}:${initialSearch}`}>
+      <nav className="ops-tabs">{Object.entries({all:"All reviews",...statusLabel}).map(([k,v])=><a key={k} href={`?status=${k}`} aria-current={initialStatus===k?"page":undefined}>{v}</a>)}</nav>
+      <form className="admin-card ops-filter" style={{ marginBottom: "14px" }} method="get" action="/admin/reviews" key={`${initialStatus}:${initialSearch}`}>
         <label style={{ flex: "1 1 240px" }}>
           <span className="admin-visually-hidden">Search reviews</span>
           <input name="q" type="search" defaultValue={initialSearch} placeholder="Search by name or keyword…" maxLength={80} />
         </label>
-        <label>
-          <span className="admin-visually-hidden">Status</span>
-          <select name="status" defaultValue={initialStatus}>
-            <option value="all">All reviews</option>
-            <option value="published">Published</option>
-            <option value="pending">Pending</option>
-            <option value="hidden">Hidden</option>
-          </select>
-        </label>
+        <input type="hidden" name="status" value={initialStatus}/>
+        <select name="rating" aria-label="Rating" defaultValue={initialRating}><option value="">All ratings</option>{[5,4,3,2,1].map(r=><option key={r} value={r}>{r} / 5</option>)}</select>
+        <select name="target" aria-label="Review target" defaultValue={initialTarget}><option value="">All targets</option><option value="store">Storefront</option><option value="product">Product</option></select>
         <button className="admin-secondary">Apply filter</button>
       </form>
 
@@ -255,7 +253,7 @@ export function ReviewsWorkspace({
       {isModalOpen && (
         <dialog
           ref={dialog}
-          className="admin-media-dialog"
+          className="admin-media-dialog ops-review"
           aria-labelledby="review-modal-title"
           onClose={(event) => {
             if (event.target === dialog.current) closeModal();
@@ -267,7 +265,10 @@ export function ReviewsWorkspace({
               <X size={20} />
             </button>
           </div>
-          <form key={editing?.id ?? "new"} action={editing ? editAction : addAction} className="admin-form" style={{ marginTop: "12px" }}>
+          <form onChange={e=>{
+            const data=new FormData(e.currentTarget);
+            setPreview({name:String(data.get("author_name")??""),city:String(data.get("author_location")??""),text:String(data.get("body")??""),rating:String(data.get("rating")??"5")});
+          }} key={editing?.id ?? "new"} action={editing ? editAction : addAction} className="admin-form" style={{ marginTop: "12px" }}>
             <input type="hidden" name="author_photo" value={photo} />
             <div className="catalog-admin-fields admin-product-fields">
               <label>
@@ -297,7 +298,7 @@ export function ReviewsWorkspace({
               </label>
             </div>
 
-            <div>
+            <aside className="admin-card ops-review-side">
               <strong style={{ display: "block", fontSize: "0.9rem", marginBottom: "6px" }}>Customer photo (optional)</strong>
               <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                 {photo && (
@@ -335,7 +336,11 @@ export function ReviewsWorkspace({
                 )}
               </div>
               {uploadError && <p role="alert" className="admin-error" style={{ marginTop: "6px" }}>{uploadError}</p>}
-            </div>
+              <h3>Storefront preview</h3>
+              <p><b>{preview.name||"Customer name"}</b><br/>{preview.city}</p>
+              <p>{preview.rating} / 5</p>
+              <p>{preview.text||"Feedback appears here as you type."}</p>
+            </aside>
 
             <label>
               Customer review
@@ -345,6 +350,8 @@ export function ReviewsWorkspace({
               Public reply (optional)
               <textarea name="response" defaultValue={editing?.response ?? ""} maxLength={1000} rows={2} />
             </label>
+            {!editing&&<><label>Source<input required name="source" minLength={2} maxLength={300} placeholder="Where the customer provided this feedback"/></label>
+              <label className="phase-check"><input type="checkbox" name="consent" required/>Customer permission recorded for review and photo</label></>}
             {editing ? (
               <label>
                 Status
@@ -356,8 +363,8 @@ export function ReviewsWorkspace({
               </label>
             ) : (
               <label className="phase-check">
-                <input type="checkbox" name="publish" defaultChecked />
-                Publish immediately on the website
+                <input type="checkbox" name="publish" />
+                Publish after review
               </label>
             )}
 

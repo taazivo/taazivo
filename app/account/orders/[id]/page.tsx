@@ -22,6 +22,7 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
   if (result.error) return <main className="profile-page site-shell"><p role="alert">Could not load your order.</p></main>;
   const order=result.data[0];
   if (!order) notFound();
+  const refund=await customer.auth.rpc("taazivo_my_refunds",{p_order:id});
   const prepaid = order.payment_method === "upi";
   const waiting = prepaid && order.status === "new";
   const payment = waiting ? await customer.auth.rpc("taazivo_prepaid_view", { p_order: id }) : null;
@@ -49,6 +50,9 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
           {order.discount_paise>0&&<div><dt>Order adjustments</dt><dd>−₹{money(order.discount_paise/100)}</dd></div>}
           <div><dt>Total</dt><dd>₹{money(order.total_paise/100)}</dd></div></dl>
         <p>{prepaid || order.settled_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}</p>
+        {refund.error&&<p>Refund status unavailable. Please contact support.</p>}
+        {refund.data?.outstanding>0&&<p>Refund pending · ₹{money(refund.data.outstanding/100)}</p>}
+        {refund.data?.issued>0&&<p>Refund issued · ₹{money(refund.data.issued/100)}</p>}
       </section>
     </div>
     {waiting && (upiUri ? <PaymentOptions uri={attempt.app_enabled ? upiUri : ""} qr={qr}

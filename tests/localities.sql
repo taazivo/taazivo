@@ -62,7 +62,7 @@ begin
  session_id:=public.taazivo_start_checkout_session(addr,lines,'Early',gen_random_uuid(),quote);
  perform set_config('test.uid',owner_id::text,true);
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
- placed:=public.taazivo_verify_checkout_session(session_id,11500,'TESTPAY1234');
+ placed:=public.taazivo_review_credit(session_id,11500,'TESTPAY1234',false,clock_timestamp(),'',false);
  assert exists(select from public.taazivo_order_ops where order_id=placed and agent_id=driver);
  assert exists(select from public.taazivo_orders where id=placed and batch_id is not null and payment_status='collected' and zone_id=zone);
  assert public.taazivo_check_delivery('302026',area::text)->>'deliveryDate' <> quote->>'delivery_date';

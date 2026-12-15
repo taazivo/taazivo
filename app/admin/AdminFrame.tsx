@@ -10,8 +10,8 @@ import type { Notice } from "@/lib/phase6";
 import { AdminSignOut } from "./AdminForms";
 import { adminWorkspace } from "@/lib/adminRedesign";
 
-export function AdminFrame({ children, email, role, notices }: {
-  children: ReactNode; email: string; role: AdminRole; notices: Notice[];
+export function AdminFrame({ children, email, role, notices, modules }: {
+  children: ReactNode; modules:string[]; email: string; role: AdminRole; notices: Notice[];
 }) {
   const path = usePathname();
   const workspace = adminWorkspace(path);
@@ -52,7 +52,7 @@ export function AdminFrame({ children, email, role, notices }: {
       { href: "/admin/website/media", title: "Media library", group: "Online store", Icon: Images },
     ] : []),
     { href: "/admin", title: "Overview", group: "Workspace", Icon: LayoutGrid },
-    ...(canManageOrders(role) ? [
+    ...(canManageOrders(role,modules) ? [
       { href: "/admin/fulfillment", title: "Daily operations", group: "Workspace", Icon: CalendarDays },
       { href: "/admin/orders", title: "Orders", group: "Workspace", Icon: ShoppingBasket },
       { href: "/admin/customers", title: "Customers", group: "Workspace", Icon: UserRound },
@@ -61,28 +61,29 @@ export function AdminFrame({ children, email, role, notices }: {
       { href: "/admin/delivery-zones", title: "Delivery areas", group: "Fulfillment", Icon: MapPin },
       { href: "/admin/delivery-batches", title: "Delivery batches", group: "Fulfillment", Icon: Truck },
     ] : []),
-    ...(canReadCatalog(role) ? [
+    ...(canReadCatalog(role,modules) ? [
       { href: "/admin/products", title: "Products", group: "Catalog", Icon: ShoppingBasket },
       { href: "/admin/categories", title: "Categories", group: "Catalog", Icon: LayoutGrid },
       { href: "/admin/pricing", title: "Daily pricing", group: "Catalog", Icon: ChartNoAxesCombined },
       { href: "/admin/catalog", title: "Catalog status", group: "More", Icon: Boxes },
       { href: "/admin/pricing/history", title: "Price history", group: "More", Icon: History },
     ] : []),
-    ...(canManageProcurement(role) ? [
+    ...(canManageProcurement(role,modules) ? [
       { href: "/admin/procurement", title: "Procurement", group: "Fulfillment", Icon: ClipboardList },
       { href: "/admin/inventory", title: "Inventory", group: "Fulfillment", Icon: Warehouse },
     ] : []),
-    ...(canPackOrders(role) ? [{ href: "/admin/packing", title: "Packing", group: "Fulfillment", Icon: PackageCheck }] : []),
-    ...(canManageOrders(role) ? [{ href: "/admin/dispatch", title: "Dispatch", group: "Fulfillment", Icon: Truck }] : []),
+    ...(canPackOrders(role,modules) ? [{ href: "/admin/packing", title: "Packing", group: "Fulfillment", Icon: PackageCheck }] : []),
+    ...(canManageOrders(role,modules) ? [{ href: "/admin/dispatch", title: "Dispatch", group: "Fulfillment", Icon: Truck }] : []),
     ...(canManageFinance(role) ? [{ href: "/admin/payments", title: "Payments", group: "Business", Icon: Wallet }] : []),
-    ...(canManageOrders(role) ? [{ href: "/admin/reports", title: "Reports", group: "Business", Icon: ChartNoAxesCombined }] : []),
-    ...(canManageSupport(role) ? [{ href: "/admin/support", title: "Customer support", group: "Business", Icon: Headset }] : []),
-    ...(canModerateReviews(role) ? [{ href: "/admin/reviews", title: "Reviews", group: "Business", Icon: Star }] : []),
+    ...(canManageOrders(role,modules) ? [{ href: "/admin/reports", title: "Reports", group: "Business", Icon: ChartNoAxesCombined }] : []),
+    ...(canManageSupport(role,modules) ? [{ href: "/admin/support", title: "Customer support", group: "Business", Icon: Headset }] : []),
+    ...(canModerateReviews(role,modules) ? [{ href: "/admin/reviews", title: "Reviews", group: "Business", Icon: Star }] : []),
     ...(canManageSettings(role) ? [
       { href: "/admin/area-demand", title: "Area demand", group: "More", Icon: MapPin },
       { href: "/admin/team", title: "Team", group: "Business", Icon: UserRound },
       { href: "/admin/settings", title: "Settings", group: "Business", Icon: Settings2 },
     ] : []),
+    ...(role==="delivery_agent"?[{href:"/delivery",title:"Assigned stops",group:"Fulfillment",Icon:Truck}]:[]),
     { href: "/admin/team/tasks", title: "Team tasks", group: canManageSettings(role) ? "More" : "Business", Icon: ClipboardList },
     { href: "/admin/notifications", title: "Notifications", group: "More", Icon: Bell },
   ];

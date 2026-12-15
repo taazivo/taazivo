@@ -17,7 +17,7 @@ export const metadata = { title: "Complete UPI Payment", robots: { index: false 
 type SessionView = {
   id: string;
   status: string;
-  payable: boolean;
+  payable: boolean; late_credit:boolean;refunded:number;
   merchant_id: string;
   merchant_name: string;
   app_enabled: boolean;
@@ -113,7 +113,12 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
         </section>
       </div>
 
-      {submitted ? (
+      {session.late_credit?<section className="profile-card">
+        <h2>{session.refunded>=session.total_paise?"Refund issued":"Payment received · refund pending"}</h2>
+        <p>This payment did not create an order. Please do not pay again.</p>
+        {session.refunded>0&&<p>Refunded ₹{money(session.refunded/100)}</p>}
+        <Link className="home-text-link" href="/account/support">Customer support</Link>
+      </section>:submitted ? (
         <section className="profile-card">
           <h2>Payment submitted for verification</h2>
           <p role="status">Your bank reference is on file. Please do not pay again. Contact support if you need help with this transfer.</p>

@@ -59,15 +59,15 @@ export async function saveOrderCutoff(_: AdminFormState, form: FormData): Promis
   if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(cutoff) || !Number.isSafeInteger(version) || version < 1) {
     return { error: "Enter a valid order cutoff time." };
   }
-  const { error } = await access.auth.rpc("taazivo_update_schedule", { p_minutes: Number(minutes), p_cutoff: cutoff, p_version: version });
+  const { error } = await access.auth.rpc("taazivo_save_business", { p_city:String(form.get("city")??"").trim(),p_email:String(form.get("email")??"").trim(),p_phone:String(form.get("phone")??"").trim(), p_minutes: Number(minutes), p_cutoff: cutoff, p_version: version });
   if (error) {
     if (error.code === "40001") {
       revalidatePath("/admin/settings");
       return { error: "Someone changed these settings. Review the current time and try again." };
     }
-    return { error: "The cutoff could not be saved. Try again." };
+    return { error: error.code==="22023"?error.message:"Business settings could not be saved." };
   }
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
-  return { success: "Order cutoff saved." };
+  return { success: "Business settings saved." };
 }

@@ -185,3 +185,26 @@
   .admin-frame[data-operations] .fulfill-packing-table td[data-column] {display:grid;grid-template-columns:42% 58%;align-items:center}
   .admin-frame[data-operations] .fulfill-packing-table td[data-column]::before {content:attr(data-column);font-weight:bold}
 }
+.admin-frame[data-operations] .ops-review {width:min(890px,calc(100% - 36px));max-height:95vh}
+.admin-frame[data-operations] .ops-review .admin-form {max-width:none;display:grid;gap:12px}
+.admin-frame[data-operations] .phase-fields button[type=submit]{background:var(--admin-green);border-radius:8px;color:white}
+.admin-frame[data-operations] .admin-stat-list dd{overflow-wrap:anywhere}
+.admin-frame[data-operations] .ops-split>* {min-width:0}
+.admin-frame[data-operations] .ops-split .admin-stat-list>div {gap:14px}
+.admin-frame[data-operations] .ops-review-side{overflow-wrap:anywhere;display:grid;align-content:start;gap:12px;background:var(--admin-tint)}
+@media (min-width:820px){
+ .admin-frame[data-operations] .ops-review .admin-form {grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+ .admin-frame[data-operations] .ops-review .admin-form>*{grid-column:1}
+ .admin-frame[data-operations] .ops-review .admin-form>.ops-review-side{grid-column:2;grid-row:1/8}
+}
+@media(max-width:650px){
+  .admin-frame[data-operations] [aria-label="Team task list"] {
+    & table,& tbody,& tr {display:block;min-width:0}
+    & thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    & td {display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:normal}
+    & td:nth-child(2)::before {content:"Assigned to"}
+    & td:nth-child(3)::before {content:"Due (IST)"}
+    & td:nth-child(4)::before {content:"Priority"}
+    & td:nth-child(5)::before {content:"Status"}
+  }
+}

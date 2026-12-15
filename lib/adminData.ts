@@ -8,10 +8,10 @@ import type { User } from "@supabase/supabase-js";
 
 type AuthClient = NonNullable<Awaited<ReturnType<typeof storefrontAuth>>>;
 type AdminAccess =
-  | { state: "staff"; role: AdminRole; email: string; auth: AuthClient }
+  | { state: "staff"; modules:string[]; role: AdminRole; email: string; auth: AuthClient }
   | { state: "signed-out" | "forbidden" | "unavailable" };
 
-export type BusinessSettings = { order_cutoff: string; review_minutes: number; timezone: string; version: number; updated_at: string | null };
+export type BusinessSettings = { city:string; support_email:string; support_phone:string; order_cutoff: string; review_minutes: number; timezone: string; version: number; updated_at: string | null };
 export type CatalogOverview = {
   active_products: number;
   active_categories: number;
@@ -38,7 +38,8 @@ export async function findAdminAccess(auth: Awaited<ReturnType<typeof storefront
   const staff = await readStaffRole(auth, data.user);
   if (staff.error) return { state: "unavailable" };
   if (!staff.role) return { state: "forbidden" };
-  return { state: "staff", role: staff.role, email: data.user.email ?? "", auth };
+  const grants=["super_admin","website_manager"].includes(staff.role)?null:await auth.rpc("taazivo_modules");
+  return { state: "staff", modules:Array.isArray(grants?.data)?grants.data:[], role: staff.role, email: data.user.email ?? "", auth };
 }
 
 export const readAdminAccess = cache(async () => findAdminAccess(await storefrontAuth({ writable: false })));
@@ -51,7 +52,7 @@ export async function requireAdmin() {
 
 export const readBusinessSettings = cache(async (auth: AuthClient) => {
   const { data, error } = await auth.from("taazivo_business_settings")
-    .select("order_cutoff,review_minutes,timezone,version,updated_at").eq("singleton", true).single<BusinessSettings>();
+    .select("city,support_email,support_phone,order_cutoff,review_minutes,timezone,version,updated_at").eq("singleton", true).single<BusinessSettings>();
   return error ? null : data;
 });
 

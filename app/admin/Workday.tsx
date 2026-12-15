@@ -13,7 +13,7 @@ const date = (value: number, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-IN", { ...options, timeZone:"Asia/Kolkata" }).format(value);
 
 export async function Workday({ daily=false, requested }: { daily?: boolean; requested?: string }) {
-  const { auth, role } = await requireAdmin();
+  const { auth, role, modules } = await requireAdmin();
   const settings = await readBusinessSettings(auth);
   if (!settings) return <p role="alert">Could not load the business schedule.</p>;
   const now = Date.now();
@@ -27,7 +27,7 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
     readScheduledOperations(auth,next), readScheduledOperations(auth,today), readCatalogOverview(auth,role),
     finance ? auth.rpc("taazivo_pending_checkouts") : null,
     finance && !daily ? auth.rpc("taazivo_finance_report",{p_from:businessDay(new Date(now-6*dayMs)),p_to:today,p_period:"day"}) : null,
-    canManageProcurement(role) ? auth.rpc("taazivo_procurement",{p_day:next,p_zone:null}) : null
+    canManageProcurement(role,modules) ? auth.rpc("taazivo_procurement",{p_day:next,p_zone:null}) : null
   ]);
   if (!scheduled || !current) return <p role="alert">Could not load delivery totals. Refresh to retry.</p>;
   const reviews = payments?.data?.filter((entry:{claimed_paid_at:string|null})=>entry.claimed_paid_at).length;

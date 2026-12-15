@@ -71,7 +71,7 @@ begin
  assert not has_function_privilege(current_user,'public.taazivo_place_order(uuid,jsonb,text,uuid,jsonb)','execute');
  assert not has_function_privilege(current_user,'public.taazivo_start_prepaid(uuid,jsonb,text,uuid,jsonb)','execute');
  begin
-  perform public.taazivo_verify_checkout_session(order_id,4500,'TESTUTR12345');
+  perform public.taazivo_review_credit(order_id,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
   raise exception 'Customer verified own payment';
  exception when insufficient_privilege then null; end;
 end $$;
@@ -81,11 +81,11 @@ do $$
 declare target uuid:=current_setting('taazivo_test.session')::uuid; placed uuid;
 begin
  begin
-  perform public.taazivo_verify_checkout_session(target,4499,'TESTUTR12345');
+  perform public.taazivo_review_credit(target,4499,'TESTUTR12345',false,clock_timestamp(),'',false);
   raise exception 'Wrong amount verified';
  exception when invalid_parameter_value then null; end;
- placed:=public.taazivo_verify_checkout_session(target,4500,'TESTUTR12345');
- assert public.taazivo_verify_checkout_session(target,4500,'TESTUTR12345')=placed;
+ placed:=public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+ assert public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false)=placed;
  assert exists(select from public.taazivo_orders where id=placed and status='confirmed' and payment_status='collected');
  perform set_config('taazivo_test.order',placed::text,true);
 end $$;

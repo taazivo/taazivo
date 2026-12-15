@@ -7,18 +7,18 @@ import type { AgentProfile, DeliveryStop, InventoryPack, PackingOrder, Procureme
 
 type Auth = NonNullable<Awaited<ReturnType<typeof storefrontAuth>>>;
 type Scope = "procurement" | "packing" | "dispatch" | "delivery";
-const permissions: Record<Scope,(role:AdminRole)=>boolean> = {
+const permissions: Record<Scope,(role:AdminRole,modules:string[])=>boolean> = {
   procurement:canManageProcurement, packing:canPackOrders, dispatch:canManageOrders, delivery:canRunDeliveries,
 };
 
 export async function requireFulfillment(scope:Scope) {
   const viewer=await requireAdmin();
-  if(!permissions[scope](viewer.role))notFound();
+  if(!permissions[scope](viewer.role,viewer.modules))notFound();
   return viewer;
 }
 export async function fulfillmentActionAccess(scope:Scope) {
   const viewer=await findAdminAccess(await storefrontAuth());
-  return viewer.state==="staff"&&permissions[scope](viewer.role)?viewer:null;
+  return viewer.state==="staff"&&permissions[scope](viewer.role,viewer.modules)?viewer:null;
 }
 
 export async function readInventory(auth:Auth) {

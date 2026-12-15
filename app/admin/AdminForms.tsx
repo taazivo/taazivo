@@ -32,7 +32,7 @@ export function AdminSignOut() {
   </form>;
 }
 
-export function CutoffForm({ cutoff, minutes, version }: { cutoff: string; minutes: number; version: number }) {
+export function CutoffForm({ cutoff, minutes, version,city,email,phone }: {city:string;email:string;phone:string; cutoff: string; minutes: number; version: number }) {
   const [state, action, pending] = useActionState(saveOrderCutoff, {});
   const form = useRef<HTMLFormElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
@@ -45,15 +45,20 @@ export function CutoffForm({ cutoff, minutes, version }: { cutoff: string; minut
       confirmation.current?.showModal();
     }}>
       <input type="hidden" name="version" value={version} />
-      <label>Order cutoff<input key={version} name="cutoff" type="time" step="60" required defaultValue={cutoff.slice(0, 5)} /></label>
-      <label>Payment review grace window (minutes)<input key={version} name="review_minutes" type="number" min={0} max={1440} required defaultValue={minutes} /></label>
+      <label>Order cutoff<input key={"time"+version} name="cutoff" type="time" step="60" required defaultValue={cutoff.slice(0, 5)} /></label>
+      <label>Payment review grace window (minutes)<input key={"grace"+version} name="review_minutes" type="number" min={0} max={1440} required defaultValue={minutes} /></label>
+      <div className="catalog-admin-fields">
+        <label>Business city<input name="city" defaultValue={city} maxLength={100}/></label>
+        <label>Support phone<input name="phone" type="tel" defaultValue={phone} maxLength={15}/></label>
+      </div>
+      <label>Support email<input name="email" type="email" defaultValue={email} maxLength={254}/></label>
       <p>The cutoff uses Indian Standard Time. Only payments submitted before cutoff qualify for extra review time.</p>
       <button className="admin-primary" disabled={pending}>{pending ? "Saving…" : "Save business settings"}</button>
       {state.error && <p className="admin-error" role="alert">{state.error}</p>}
       {state.success && <p className="admin-success" role="status">{state.success}</p>}
     </form>
     <dialog ref={confirmation} className="admin-search-dialog admin-confirmation" aria-labelledby="confirm-cutoff-title">
-      <h2 id="confirm-cutoff-title">Save the delivery schedule?</h2>
+      <h2 id="confirm-cutoff-title">Save business settings?</h2>
       <p>Changes apply to checkout scheduling and batch closure.</p>
       <div className="admin-confirmation-actions">
         <button type="button" className="admin-secondary" autoFocus onClick={() => confirmation.current?.close()}>Cancel</button>

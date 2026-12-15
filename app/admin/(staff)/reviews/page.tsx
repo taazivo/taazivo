@@ -15,10 +15,10 @@ export const metadata = { title: "Reviews" };
 export default async function ReviewAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; q?: string;rating?:string;target?:string }>;
 }) {
-  const { auth, role } = await requireAdmin();
-  if (!canModerateReviews(role)) notFound();
+  const { auth, role, modules } = await requireAdmin();
+  if (!canModerateReviews(role,modules)) notFound();
   const params = await searchParams;
   const status = params.status || "all";
   const search = (params.q ?? "").trim().slice(0, 80);
@@ -31,6 +31,9 @@ export default async function ReviewAdmin({
   if (["pending", "published", "hidden"].includes(status)) {
     query = query.eq("status", status);
   }
+  if(params.rating&&/^[1-5]$/.test(params.rating))query=query.eq("rating",Number(params.rating));
+  if(params.target==="store")query=query.is("product_slug",null);
+  if(params.target==="product")query=query.not("product_slug","is",null);
   if (search) {
     const pattern = `%${search.replace(/[\\%_*]/g, "\\$&")}%`;
     query = query.or(`author_name.ilike.${pattern},author_location.ilike.${pattern},body.ilike.${pattern}`);
@@ -72,7 +75,7 @@ export default async function ReviewAdmin({
       reviews={rows}
       products={products.data ?? []}
       mediaImages={mediaImages}
-      initialStatus={status}
+      initialStatus={status} initialRating={params.rating} initialTarget={params.target}
       initialSearch={search}
     />
   );

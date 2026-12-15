@@ -34,7 +34,7 @@ begin
  quote:=public.taazivo_checkout_quote(addr,lines);
  order_id:=public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
  perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
- order_id:=public.taazivo_verify_checkout_session(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000');
+ order_id:=public.taazivo_review_credit(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000',false,clock_timestamp(),'',false);
  perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
  begin
   perform public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
@@ -105,11 +105,25 @@ do $$ begin
  raise exception 'Duplicate packing accepted'; exception when invalid_parameter_value then null; end;
 end $$;
 select public.taazivo_change_orders(array[current_setting('taazivo_test.fulfillment_order')::uuid],
- '{"status":"ready_for_dispatch","agent_id":"50500000-0000-4000-8000-000000000005","delivery_sequence":1}');
+ '{"agent_id":"50500000-0000-4000-8000-000000000005","delivery_sequence":1}');
+select public.taazivo_save_team_member('{"email":"phase5-agent@example.test","display_name":"Field manager","role":"delivery_agent","employee_code":"FIELD01","active":true,"modules":["procurement","packing","release"]}');
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000005',true);
+do $$ declare target uuid:=current_setting('taazivo_test.fulfillment_order')::uuid; key uuid:=gen_random_uuid();
+begin
+ assert public.taazivo_fulfillment_access('packing') and public.taazivo_fulfillment_access('procurement');
+ assert not public.taazivo_fulfillment_access('dispatch') and not public.taazivo_can_manage_orders();
+ assert public.taazivo_delivery_workspace(current_setting('taazivo_test.fulfillment_day')::date)#>>'{0,status}'='packed';
+ perform public.taazivo_delivery_step(target,key,'ready_for_dispatch','',null);
+ perform public.taazivo_delivery_step(target,key,'ready_for_dispatch','',null);
+end $$;
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
 do $$ begin
  if (select total_paise from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid)<>6000 then
    raise exception 'Packing adjustment did not update prepaid total';
  end if;
+ assert public.taazivo_my_refunds(current_setting('taazivo_test.fulfillment_order')::uuid) is null;
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
+ assert public.taazivo_my_refunds(current_setting('taazivo_test.fulfillment_order')::uuid)->>'outstanding'='2100';
 end $$;
 
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000006',true);

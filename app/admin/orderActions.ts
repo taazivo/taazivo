@@ -1,4 +1,5 @@
 "use server";
+import {readAdminAccess} from "@/lib/adminData";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -111,4 +112,14 @@ export async function postalAreas(pin:string){
  if(!auth)return null;
  const {data,error}=await auth.from("taazivo_postal_areas").select("office,district,state").eq("pin",pin).order("office");
  return error ? null : data as {office:string;district:string;state:string}[];
+}
+
+export async function deferRequests(ids:string[],defer:boolean,_:import("@/lib/phase6").ActionState):Promise<import("@/lib/phase6").ActionState>{
+
+  const viewer=await readAdminAccess();
+  if(viewer.state!=="staff"||viewer.role!=="super_admin")return {error:"Owner required."};
+  const {error}=await viewer.auth.rpc("taazivo_defer_requests",{p_tickets:ids,p_defer:defer});
+  if(error)return {error:"Could not save the decision. Check the selected date range."};
+  revalidatePath("/admin/area-demand");
+  return {message:defer?"Deferred.":"Reopened."};
 }

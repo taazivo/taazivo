@@ -12,7 +12,7 @@ import { PrintSheet } from "../../OrderForms";
 
 export const metadata={title:"Packing"};
 export default async function PackingPage({searchParams}:{searchParams:Promise<{day?:string;order?:string;print?:string;q?:string;locality?:string;stage?:string}>}) {
-  const {auth,role}=await requireFulfillment("packing");
+  const {auth,role,modules}=await requireFulfillment("packing");
   const query=await searchParams;
   const day=isoDay(query.day)??businessDay(new Date(Date.now()+86400000));
   const orderId=isCmsId(query.order)?query.order:undefined;
@@ -39,7 +39,7 @@ export default async function PackingPage({searchParams}:{searchParams:Promise<{
             <tbody>{order.lines.map((line)=><tr key={line.variant_id}><td>{line.product_name}</td><td>{line.pack_label}</td><td>{line.quantity}</td><td>{line.packed_quantity??"—"}</td><td>{line.quality}</td></tr>)}</tbody>
           </table></section>}
         {issues.length>0&&<section className="admin-card catalog-admin-form admin-data-status"><h2>Shortage resolution</h2><p>Approval reduces the order total. Reconcile the difference in Refunds after packing.</p>
-          {canManageOrders(role)?issues.map((line)=><ShortageApproval key={line.variant_id} order={order.id} line={line}/>):
+          {canManageOrders(role,modules)?issues.map((line)=><ShortageApproval key={line.variant_id} order={order.id} line={line}/>):
             <p>An Order Manager must approve the quantity adjustment before packing can complete.</p>}
         </section>}
       </div>}

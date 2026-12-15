@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { readAdminAccess } from "@/lib/adminData";
 import { isCmsId } from "@/lib/cmsModel";
 import { taskModules, taskStatuses } from "@/lib/teamTasks";
-import { isAdminRole } from "@/lib/adminPermissions";
+import { isAdminRole,operationalModules } from "@/lib/adminPermissions";
 
 type TeamResult = { error?: string; success?: string };
 
@@ -20,6 +20,8 @@ export async function saveTeamMember(_: TeamResult, form: FormData): Promise<Tea
       !display_name || display_name.length > 100 || !/^[A-Za-z0-9_-]{1,32}$/.test(employee_code) ||
       (phone && !/^\+?[0-9]{10,14}$/.test(phone)) || !isAdminRole(role) || role === "super_admin" ||
       !["active", "suspended"].includes(status)) return { error: "Check the employee name, code, email, phone, role and status." };
+  const modules=form.getAll("modules").map(String);
+  if(modules.some(m=>!Object.hasOwn(operationalModules,m)||(role==="delivery_agent"?!["packing","procurement","release"].includes(m):m==="release"))||(modules.length&&role==="website_manager"))return {error:"Choose valid operational permissions."};
   if (form.has("invite")) {
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -37,7 +39,7 @@ export async function saveTeamMember(_: TeamResult, form: FormData): Promise<Tea
       return { error: "The invitation could not be sent. Check the email address and the Auth email provider." };
     }
     const staged = await admin.rpc("taazivo_stage_team_invite", { p_owner: owner.user.id, p_user: invite.data.user.id,
-      p_entry: { email, display_name, employee_code, phone, role, zones } });
+      p_entry: { email, display_name, employee_code, phone, role, modules, zones } });
     if (staged.error) {
       console.error("Team invitation profile failed", { code: staged.error.code });
       return { error: "The invite email was sent, but staff access could not be saved. After the employee confirms their account, add them using the existing-account option." };
@@ -46,7 +48,7 @@ export async function saveTeamMember(_: TeamResult, form: FormData): Promise<Tea
     return { success: "Invitation sent. Staff access becomes active when the employee confirms their email." };
   }
   const { error } = await viewer.auth.rpc("taazivo_save_team_member", {
-    member: { email, display_name, employee_code, phone, role, active: status === "active" },
+    member: { email, display_name, employee_code, phone, role, modules, active: status === "active" },
   });
   if (error) {
     if (error.code === "22023") return { error: error.message };
