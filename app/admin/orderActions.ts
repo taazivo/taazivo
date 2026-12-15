@@ -66,7 +66,6 @@ export async function updateOrders(_:State,form:FormData):Promise<State> {
   if(zone)change.zone_id=zone;
   if(form.has("sequence"))change.delivery_sequence=sequence?Number(sequence):null;
   if(form.has("notes"))change.internal_notes=notes;
-  if(form.get("collected")==="on")change.payment_status="collected";
   if(!Object.keys(change).length)return {error:"Choose a change to apply."};
   const result=await auth.rpc("taazivo_change_orders",{p_orders:ids,p_change:change});
   if(result.error)return {error:rpcError(result.error)};

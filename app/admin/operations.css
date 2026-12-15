@@ -169,3 +169,19 @@
 .admin-frame[data-operations] .ops-split .admin-stat-list>div {display:flex;justify-content:space-between}
 .admin-frame[data-operations] .admin-tabbar button {border-radius:7px}
 .admin-frame[data-operations] .ops-zone {align-items:start}.ops-zone .catalog-admin-fields{align-content:start}
+
+.admin-frame[data-operations] .ops-slips {display:none}
+@media print {
+  .admin-frame[data-operations] .ops-slips {display:block}
+  .admin-frame[data-operations] .ops-slips article {break-inside:avoid;border-bottom:1px dashed;padding:16px}
+  .admin-frame[data-operations]:has(.ops-slips) :is(.admin-page-heading,.admin-metrics){display:none}
+}
+@media(max-width:700px){
+  .admin-frame[data-operations] .fulfill-packing-table {min-width:0;width:100%}
+  .admin-frame[data-operations] .fulfill-packing-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .admin-frame[data-operations] .fulfill-packing-table :is(tbody,tr,td) {display:block;white-space:normal}
+  .admin-frame[data-operations] .fulfill-packing-table td {padding:7px 4px}
+  .admin-frame[data-operations] .fulfill-packing-table td:first-child {background:var(--admin-tint)}
+  .admin-frame[data-operations] .fulfill-packing-table td[data-column] {display:grid;grid-template-columns:42% 58%;align-items:center}
+  .admin-frame[data-operations] .fulfill-packing-table td[data-column]::before {content:attr(data-column);font-weight:bold}
+}

@@ -100,11 +100,15 @@ end $$;
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
 select public.taazivo_approve_shortage(current_setting('taazivo_test.fulfillment_order')::uuid,'50500000-0000-4000-8000-000000000012',1,'One pack damaged');
 select public.taazivo_save_packing(current_setting('taazivo_test.fulfillment_order')::uuid,'[]',true);
+do $$ begin
+ begin perform public.taazivo_save_packing(current_setting('taazivo_test.fulfillment_order')::uuid,'[]',true);
+ raise exception 'Duplicate packing accepted'; exception when invalid_parameter_value then null; end;
+end $$;
 select public.taazivo_change_orders(array[current_setting('taazivo_test.fulfillment_order')::uuid],
  '{"status":"ready_for_dispatch","agent_id":"50500000-0000-4000-8000-000000000005","delivery_sequence":1}');
 do $$ begin
  if (select total_paise from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid)<>6000 then
-   raise exception 'Packing adjustment did not update COD total';
+   raise exception 'Packing adjustment did not update prepaid total';
  end if;
 end $$;
 

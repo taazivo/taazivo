@@ -48,7 +48,6 @@ export function OrderUpdate({order,zones,agents}:{order:Order;zones:DeliveryZone
       <label>Delivery agent<select name="agent_id" defaultValue={order.ops?.agent_id??"unassigned"}><option value="unassigned">Unassigned</option>
         {agents.map(({id,name})=><option value={id} key={id}>{name}</option>)}</select></label>
       <label>Delivery sequence<input type="number" name="sequence" defaultValue={order.ops?.delivery_sequence??""} min={1}/></label>
-      {order.payment_method==="cod" && order.payment_status==="pending" && <label className="catalog-admin-check"><input type="checkbox" name="collected"/>Record COD collection</label>}
       <label className="catalog-admin-wide">Internal notes<textarea name="notes" defaultValue={order.ops?.internal_notes??""} maxLength={2000} rows={3}/></label>
     </div>
     <Notice state={state}/><button className="admin-primary" disabled={pending}>{pending?"Saving…":"Update order"}</button>
