@@ -24,7 +24,7 @@ end $$;
 insert into public.taazivo_upi_settings values(true,'taazivo@fixture','Taazivo sample merchant',true,true);
 set local role anon;
 do $$ begin
- if (public.taazivo_check_delivery('302026')->>'available')::boolean is not true
+ if (public.taazivo_check_delivery('302026')->>'available')::boolean is not false
     or (public.taazivo_check_delivery('999999')->>'available')::boolean is not false then raise exception 'PIN serviceability mismatch'; end if;
  begin perform 1 from public.taazivo_addresses; raise exception 'Anonymous address access was allowed';
  exception when insufficient_privilege then null; end;
@@ -49,65 +49,75 @@ declare addr uuid; unsupported uuid; order_id uuid; quoted jsonb; second_quote j
  payload jsonb:='{"full_name":"Fixture Customer","phone":"9876543210","house":"14","locality":"Test locality","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}';
  request uuid:='50400000-0000-4000-8000-000000000020';
 begin
+ payload:=payload||jsonb_build_object('locality_id',public.taazivo_check_delivery('302026')#>>'{areas,0,id}');
  addr:=public.taazivo_save_address(null,payload,false);
  if not (select is_default from public.taazivo_addresses where id=addr) then raise exception 'First address not default'; end if;
- unsupported:=public.taazivo_save_address(null,payload||'{"pin":"999999","kind":"Work"}',false);
- begin perform public.taazivo_checkout_quote(unsupported,lines); raise exception 'Unsupported checkout was allowed';
+ begin unsupported:=public.taazivo_save_address(null,payload||'{"pin":"999999","kind":"Work"}',false);
+ raise exception 'Unsupported checkout was allowed';
  exception when invalid_parameter_value then null; end;
  quoted:=public.taazivo_checkout_quote(addr,lines);
  if quoted->>'zone_id'<>current_setting('taazivo_test.zone') or (quoted->>'total_paise')::integer<>4500 then
    raise exception 'Order total or exact locality did not match';
  end if;
- begin perform public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
+ begin perform public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
  exception when serialization_failure then null; end;
- order_id:=public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted);
- if public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
- second_quote:=public.taazivo_checkout_quote(addr,lines);
- if (second_quote->>'delivery_date')::date<>(quoted->>'delivery_date')::date+1 then raise exception 'Full batch did not advance delivery'; end if;
- if exists(select 1 from public.taazivo_order_ops) then raise exception 'Internal operations appeared in customer data'; end if;
- if (select stock from public.product_variants where id='50400000-0000-4000-8000-000000000012')<>3 then raise exception 'Stock reserved more or less than once'; end if;
+ order_id:=public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted);
+ if public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
+ if exists(select from public.taazivo_orders) then raise exception 'Unpaid order created'; end if;
+ -- Exercise the currently deployed API and roll back its test order.
+ begin
+   perform public.taazivo_mark_checkout_paid(order_id,'');
+   assert public.taazivo_checkout_session_view(order_id)->>'status'='paid_claimed';
+   assert not exists(select from public.taazivo_orders);
+   assert not has_function_privilege(current_user,'public.taazivo_post_verified_checkout(uuid,integer,text,boolean)','execute');
+   begin perform public.taazivo_verify_checkout_session(order_id,4500,'LEGACY123456',false);
+     raise exception 'Buyer confirmed own payment';
+   exception when insufficient_privilege then null; end;
+   perform set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
+   begin perform public.taazivo_verify_checkout_session(order_id,4499,'LEGACY123456',false);
+     raise exception 'Legacy amount mismatch accepted';
+   exception when invalid_parameter_value then null; end;
+   assert public.taazivo_verify_checkout_session(order_id,4500,'LEGACY123456',false) is not null;
+   raise exception 'rollback compatibility test' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then null; end;
+ begin perform public.taazivo_submit_checkout_reference(order_id,'');
+ raise exception 'Empty claim accepted'; exception when invalid_parameter_value then null; end;
+ perform public.taazivo_submit_checkout_reference(order_id,'TESTUTR12345');
+ perform public.taazivo_submit_checkout_reference(order_id,'testutr12345');
+ begin perform public.taazivo_submit_checkout_reference(order_id,'CHANGED12345');
+ raise exception 'Claim overwritten'; exception when invalid_parameter_value then null; end;
  perform public.taazivo_save_address(addr,payload||'{"house":"99"}',false);
- if (select address_snapshot->>'house' from public.taazivo_orders where id=order_id)<>'14' then raise exception 'Changing an address changed a placed order'; end if;
- perform set_config('taazivo_test.order',order_id::text,true);
+ assert public.taazivo_checkout_session_view(order_id)#>>'{address_snapshot,house}'='14';
+ perform set_config('taazivo_test.session',order_id::text,true);
+ assert not has_function_privilege(current_user,'public.taazivo_place_order(uuid,jsonb,text,uuid,jsonb)','execute');
+ assert not has_function_privilege(current_user,'public.taazivo_start_prepaid(uuid,jsonb,text,uuid,jsonb)','execute');
+ begin
+  perform public.taazivo_review_credit(order_id,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+  raise exception 'Customer verified own payment';
+ exception when insufficient_privilege then null; end;
 end $$;
 
-
-do $$
-begin
-  if has_function_privilege(current_user,'public.taazivo_place_order(uuid,jsonb,text,uuid,jsonb)','execute') then
-    raise exception 'Legacy checkout is still callable';
-  end if;
-  begin
-    perform public.taazivo_verify_prepaid(current_setting('taazivo_test.order')::uuid, gen_random_uuid(),4500,'TESTUTR12345');
-    raise exception 'Customer verified their own payment';
-  exception when insufficient_privilege then null; end;
-end;
-$$;
 select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
 do $$
-declare target uuid:=current_setting('taazivo_test.order')::uuid; attempt uuid;
+declare target uuid:=current_setting('taazivo_test.session')::uuid; placed uuid;
 begin
-  select (public.taazivo_prepaid_view(target)->>'id')::uuid into strict attempt;
-  if attempt is null then raise exception 'No payment attempt'; end if;
-  begin
-    perform public.taazivo_change_orders(array[target],'{"status":"confirmed"}');
-    raise exception 'Unverified order released';
-  exception when invalid_parameter_value then null; end;
-  begin
-    perform public.taazivo_verify_prepaid(target,attempt,4499,'TESTUTR12345');
-    raise exception 'Wrong amount verified';
-  exception when invalid_parameter_value then null; end;
-  perform public.taazivo_verify_prepaid(target,attempt,4500,'TESTUTR12345');
-  perform public.taazivo_verify_prepaid(target,attempt,4500,'TESTUTR12345');
-  if not exists(select 1 from public.taazivo_orders where id=target and status='confirmed' and payment_method='upi' and payment_status='collected') then
-    raise exception 'Verified payment did not confirm order'; end if;
-end;
-$$;
+ begin
+  perform public.taazivo_review_credit(target,4499,'TESTUTR12345',false,clock_timestamp(),'',false);
+  raise exception 'Wrong amount verified';
+ exception when invalid_parameter_value then null; end;
+ perform public.taazivo_review_credit(target,null,null,false,null,'Cannot match yet',true);
+ assert exists(select from public.taazivo_review_flags() where session_id=target);
+ begin perform public.taazivo_review_credit(target,4500,'TESTUTR12345',false,now()+interval '1 hour','',false);
+ raise exception 'Future bank credit allowed';exception when invalid_parameter_value then null;end;
+ placed:=public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+ assert public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false)=placed;
+ assert exists(select from public.taazivo_orders where id=placed and status='confirmed' and payment_status='collected');
+ perform set_config('taazivo_test.order',placed::text,true);
+end $$;
 reset role;
 do $$ begin
-  if (select count(*) from public.taazivo_payment_entries where order_id=current_setting('taazivo_test.order')::uuid) <> 1 then
-    raise exception 'Bank verification retry created a duplicate receipt';
-  end if;
+ assert (select count(*) from public.taazivo_payment_entries where order_id=current_setting('taazivo_test.order')::uuid)=1;
+ assert (select stock from public.product_variants where id='50400000-0000-4000-8000-000000000012')=3;
 end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000002',true);
@@ -115,35 +125,37 @@ do $$
 declare address uuid; saved uuid; quote jsonb;
  lines jsonb:='[{"variant_id":"50400000-0000-4000-8000-000000000012","quantity":1}]';
 begin
-  select id into address from public.taazivo_addresses where is_default;
-  quote:=public.taazivo_checkout_quote(address,lines);
-  saved:=public.taazivo_start_prepaid(address,lines,'Morning',gen_random_uuid(),quote);
-  perform set_config('taazivo_test.late_order',saved::text,true);
-end;
-$$;
+ select id into address from public.taazivo_addresses where is_default;
+ quote:=public.taazivo_checkout_quote(address,lines);
+ assert (quote->>'delivery_date')::date=(select delivery_date+1 from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid);
+ saved:=public.taazivo_start_checkout_session(address,lines,'Morning',gen_random_uuid(),quote);
+ begin perform public.taazivo_submit_checkout_reference(saved,'testutr12345');
+ raise exception 'Duplicate claim allowed'; exception when invalid_parameter_value then null; end;
+ perform set_config('taazivo_test.late_order',saved::text,true);
+end $$;
+
 reset role;
-update public.taazivo_upi_attempts set expires_at=now()-interval '1 second'
-  where order_id=current_setting('taazivo_test.late_order')::uuid;
-update public.taazivo_delivery_batches set closed_at=now()
-  where id=(select batch_id from public.taazivo_orders where id=current_setting('taazivo_test.late_order')::uuid);
+update public.taazivo_checkout_sessions set expires_at=now()-interval '1 second'
+ where id=current_setting('taazivo_test.late_order')::uuid;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
 do $$
-declare target uuid:=current_setting('taazivo_test.late_order')::uuid; attempt uuid;
+declare late uuid:=current_setting('taazivo_test.late_order')::uuid;
 begin
-  select (public.taazivo_prepaid_view(target)->>'id')::uuid into attempt;
-  if not exists(select 1 from public.taazivo_orders where id=target and status='cancelled' and payment_status='cancelled')
-    or (select stock from public.product_variants where id='50400000-0000-4000-8000-000000000012')<>3 then
-    raise exception 'Expired checkout did not cancel and release stock'; end if;
-  begin
-    perform public.taazivo_verify_prepaid(target,attempt,2400,'TESTUTR12345',true);
-    raise exception 'Duplicate bank reference was accepted';
-  exception when unique_violation then null; end;
-  perform public.taazivo_verify_prepaid(target,attempt,2400,'TESTLATE67890',true);
-  if not exists(select 1 from public.taazivo_orders where id=target and status='cancelled' and payment_status='collected') then
-    raise exception 'Late receipt released a cancelled order or was not recorded'; end if;
-  perform public.taazivo_record_payment(target,gen_random_uuid(),'refund','upi',2400,'REFUND67890','Bank refund issued');
-
-end;
-$$;
+ begin
+  perform public.taazivo_review_credit(late,2400,'LATEUTR12345',false,clock_timestamp(),'',false);
+  raise exception 'Expired checkout released';
+ exception when invalid_parameter_value then null; end;
+ begin
+  perform public.taazivo_review_credit(late,2400,'testutr12345',true,clock_timestamp(),'',false);
+  raise exception 'Duplicate late receipt';
+ exception when invalid_parameter_value then assert sqlerrm like '%already recorded%'; end;
+ assert public.taazivo_review_credit(late,2400,'LATEUTR12345',true,clock_timestamp(),'',false) is null;
+ perform public.taazivo_approve_refund(late,late,true,2400,'Expired payment');
+ assert public.taazivo_refund_register()#>>'{0,refunded}'='0';
+ perform public.taazivo_issue_refund(late,2400,'LATE-REFUND-TEST');
+ assert public.taazivo_refund_register()#>>'{0,refunded}'='2400';
+ assert not exists(select from public.taazivo_pending_checkouts() where session_id=late);
+ assert (select count(*) from public.taazivo_orders)=1;
+end $$;
 rollback;

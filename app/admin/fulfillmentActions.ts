@@ -74,6 +74,7 @@ export async function savePacking(_:State,form:FormData):Promise<State> {
   if(lines.some((line)=>line.packed_quantity===null||!["pending","passed","rejected"].includes(line.quality)||line.issue.length>500))
     return {error:"Check the packed quantities and quality checks."};
   const finish=get(form,"operation")==="finish";
+  if(finish&&form.get("checked")!=="on")return {error:"Review quality and quantity before completing."};
   const kept=await viewer.auth.rpc("taazivo_save_packing",{p_order:order,p_lines:lines,p_finish:finish});
   if(kept.error)return {error:failure(kept.error)};
   refresh();
@@ -87,7 +88,7 @@ export async function approveShortage(_:State,form:FormData):Promise<State> {
   if(!isCmsId(order)||!isCmsId(pack)||quantity===null||!issue||issue.length>500)return {error:"Review the current packing issue."};
   const result=await viewer.auth.rpc("taazivo_approve_shortage",{p_order:order,p_variant:pack,p_quantity:quantity,p_issue:issue});
   if(result.error)return {error:failure(result.error)};
-  refresh();return {success:"Quantity adjustment approved. Review any partial refund in Finances if required."};
+  refresh();return {success:"Quantity adjustment approved. After packing, reconcile the difference in Refunds."};
 }
 
 export async function saveAgent(_:State,form:FormData):Promise<State> {
@@ -105,8 +106,8 @@ export async function advanceDelivery(_:State,form:FormData):Promise<State> {
   const viewer=await fulfillmentActionAccess("delivery");
   if(!viewer)return {error:"Delivery access required."};
   const order=get(form,"order"),request=get(form,"request"),event=get(form,"event"),note=get(form,"note");
-  if(!isCmsId(order)||!isCmsId(request)||!Object.hasOwn(deliveryEvents,event)||note.length>500||event==="cod_collected")
-    return {error:"Check the delivery action and COD amount."};
+  if(!isCmsId(order)||!isCmsId(request)||!Object.hasOwn(deliveryEvents,event)||note.length>500)
+    return {error:"Check the delivery action and reason."};
   const result=await viewer.auth.rpc("taazivo_delivery_step",{p_order:order,p_request:request,p_event:event,p_note:note,p_cash:null});
   if(result.error)return {error:failure(result.error)};
   refresh();return {success:"Delivery updated."};

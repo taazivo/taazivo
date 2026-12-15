@@ -1,3 +1,5 @@
+import {paymentIntent} from "@/lib/prepaid";
+import {CopyMerchant} from "./CopyMerchant";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -15,7 +17,7 @@ export const metadata = { title: "Complete UPI Payment", robots: { index: false 
 type SessionView = {
   id: string;
   status: string;
-  payable: boolean;
+  payable: boolean; late_credit:boolean;refunded:number;
   merchant_id: string;
   merchant_name: string;
   app_enabled: boolean;
@@ -48,17 +50,8 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
     redirect(`/account/orders/${session.order_id}?placed=1`);
   }
 
-  const upiUri = session.payable
-    ? `upi://pay?${new URLSearchParams({
-        pa: session.merchant_id,
-        pn: session.merchant_name,
-        tr: session.id.replaceAll("-", ""),
-        am: (session.total_paise / 100).toFixed(2),
-        cu: "INR",
-      })
-        .toString()
-        .replaceAll("+", "%20")}`
-    : "";
+  const submitted=Boolean(session.claimed_paid_at);
+  const upiUri=session.payable&&!submitted?paymentIntent(session):"";
 
   const qr =
     upiUri && session.qr_enabled
@@ -120,7 +113,18 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
         </section>
       </div>
 
-      {session.payable && upiUri ? (
+      {session.late_credit?<section className="profile-card">
+        <h2>{session.refunded>=session.total_paise?"Refund issued":"Payment received · refund pending"}</h2>
+        <p>This payment did not create an order. Please do not pay again.</p>
+        {session.refunded>0&&<p>Refunded ₹{money(session.refunded/100)}</p>}
+        <Link className="home-text-link" href="/account/support">Customer support</Link>
+      </section>:submitted ? (
+        <section className="profile-card">
+          <h2>Payment submitted for verification</h2>
+          <p role="status">Your bank reference is on file. Please do not pay again. Contact support if you need help with this transfer.</p>
+          <Link className="home-text-link" href="/account/support">Customer support</Link>
+        </section>
+      ) : session.payable && upiUri ? (
         <>
           <section className="profile-card prepaid-options">
             <h2>Pay ₹{money(session.total_paise / 100)} with UPI</h2>
@@ -143,7 +147,7 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
               </div>
             )}
             <p>
-              Merchant UPI ID <strong>{session.merchant_id}</strong>
+              Merchant UPI ID <strong>{session.merchant_id}</strong> <CopyMerchant value={session.merchant_id}/>
             </p>
           </section>
           <ConfirmPaymentForm

@@ -1,7 +1,9 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { PublicReviews } from "@/components/PublicReviews";
-import { CmsAction, CmsHeroPhoto, CmsSlotText, CmsText, useWebsiteCms } from "@/components/WebsiteCms";
+import { CmsHeroPhoto, CmsSlotText, CmsText, useWebsiteCms } from "@/components/WebsiteCms";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowDown, ArrowDownRight, ArrowRight, BarChart3, Coins, MapPin, Package, RefreshCw,
@@ -59,7 +61,7 @@ function FarmNote({ local = false }: { local?: boolean }) {
 }
 
 function OutlineLink({ href, children }: { href: string; children: ReactNode }) {
-  return <a className="home-pill" href={href}>{children}<ArrowRight /></a>;
+  return <Link className="home-pill" href={href}>{children}<ArrowRight /></Link>;
 }
 
 export default function Home() {
@@ -103,8 +105,8 @@ export default function Home() {
               <h1 id="home-hero-title"><CmsText page="home" field="heading">Farm Fresh Produce<br />Delivered to Your<br /><em>Doorstep<HeroUnderline /></em></CmsText></h1>
               <p><CmsText page="home" field="description">Fresh, high-quality fruits and vegetables sourced with care, priced fairly, and delivered to your home next day.</CmsText></p>
               <div className="home-hero-buttons">
-                <CmsAction page="home" className="home-button home-primary" href="/shop"><ShoppingCart />Shop Fresh Now<ArrowRight /></CmsAction>
-                <CmsAction page="home" variant="secondary" className="home-button home-secondary" href="/price-tracker"><TrendingUp />Check Today’s Prices</CmsAction>
+                <Link className="home-button home-primary" href={cms?.hero.primary?.href || "/shop"}>{cms?.hero.primary?.label || <><ShoppingCart />Shop Fresh Now<ArrowRight /></>}</Link>
+                <Link className="home-button home-secondary" href={cms?.hero.secondary?.href || "/price-tracker"}>{cms?.hero.secondary?.label || <><TrendingUp />Check Today’s Prices</>}</Link>
               </div>
             </div>
           </div>
@@ -129,8 +131,8 @@ export default function Home() {
             {deals.map((product) => (
               <article key={product.id} className="home-deal">
                 <span className="home-discount"><ArrowDown />{Math.abs(percentChange(product))}%</span>
-                <a className="home-deal-photo" href={productUrl(product)} aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" decoding="async" /></a>
-                <h3><a href={productUrl(product)}>{productName(product)}</a></h3>
+                <Link className="home-deal-photo" href={productUrl(product)} aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" decoding="async" /></Link>
+                <h3><Link href={productUrl(product)}>{productName(product)}</Link></h3>
                 <div className="home-deal-prices"><strong>₹{money(product.price)}<small>/{unitName(product)}</small></strong><del>₹{money(product.previousPrice)}/{unitName(product)}</del></div>
                 <div className="home-deal-bottom">
                   <span>Save ₹{money(product.previousPrice - product.price)}/{unitName(product)}</span>
@@ -145,13 +147,13 @@ export default function Home() {
               </article>
             ))}
           </div>
-          {deals.length === 0 && <p>No price drops today. <a href="/shop">Browse fresh produce</a></p>}
+          {deals.length === 0 && <p>No price drops today. <Link href="/shop">Browse fresh produce</Link></p>}
         </section>
 
         {featured.length > 0 && <section className="home-section home-shell">
           <div className="home-section-head"><h2>Featured <em>Produce</em></h2></div>
           <div className="home-categories">
-            {featured.map((product) => <a key={product.id} href={productUrl(product)}><img src={productPhoto(product)} alt="" loading="lazy" /><b>{productName(product)}</b></a>)}
+            {featured.map((product) => <Link key={product.id} href={productUrl(product)}><img src={productPhoto(product)} alt="" loading="lazy" /><b>{productName(product)}</b></Link>)}
           </div>
         </section>}
 
@@ -161,7 +163,7 @@ export default function Home() {
             <OutlineLink href="/categories">View All Categories</OutlineLink>
           </div>
           <div className="home-categories">
-            {(curatedCategories.length ? curatedCategories : visibleCategories).map((category) => <a href={category.href} key={category.name}><img src={artwork + category.photo + ".webp"} alt="" loading="lazy" /><b>{category.name}</b></a>)}
+            {(curatedCategories.length ? curatedCategories : visibleCategories).map((category) => <Link href={category.href} key={category.name}><img src={artwork + category.photo + ".webp"} alt="" loading="lazy" /><b>{category.name}</b></Link>)}
           </div>
         </section>
 
@@ -169,7 +171,7 @@ export default function Home() {
           <article>
             <BarChart3 />
             <div><h2>Track Daily Prices</h2><p>Check price trends, compare rates and buy at the right time.</p>
-              <a className="home-text-link" href="/price-tracker">Open Price Tracker <ArrowRight /></a>
+              <Link className="home-text-link" href="/price-tracker">Open Price Tracker <ArrowRight /></Link>
             </div>
             <div className="home-phone" aria-hidden="true"><div className="home-phone-notch" /><b>{preview ? preview.name.split(" / ")[0] : "Price Tracker"}</b>
               {preview && <strong>₹{money(preview.price)}<small>/{unitName(preview)}</small> <span>{percentChange(preview) > 0 ? "↑" : "↓"} {Math.abs(percentChange(preview))}%</span></strong>}
@@ -179,7 +181,7 @@ export default function Home() {
           <article>
             <ShoppingCart />
             <div><h2>My Daily Basket</h2><p>Save your regular items and order them quickly anytime.</p>
-              <a className="home-text-link" href="/shop?wishlist=1">Create Your Basket <ArrowRight /></a>
+              <Link className="home-text-link" href="/shop?wishlist=1">Create Your Basket <ArrowRight /></Link>
             </div>
             <img src={artwork + "daily-basket.webp"} alt="" loading="lazy" />
           </article>
@@ -197,7 +199,7 @@ export default function Home() {
           "--shop-banner-mobile": bannerUrl(cms?.assets["shop-mobile"]),
         } as CSSProperties}>
           <h2><CmsSlotText page="home" slot="shop-heading">Fresh Produce. Better Savings.<br />Start Shopping on Taazivo Today!</CmsSlotText></h2>
-          <a className="home-pill home-white" href="/shop"><ShoppingCart />Shop Now<ArrowRight /></a>
+          <Link className="home-pill home-white" href="/shop"><ShoppingCart />Shop Now<ArrowRight /></Link>
         </section>
 
         <section className="home-section home-shell home-review-section">
@@ -228,7 +230,7 @@ export default function Home() {
           "--order-banner-image": bannerUrl(cms?.assets["delivery-banner"]),
         } as CSSProperties}>
           <h2><CmsSlotText page="home" slot="delivery-heading">Order Tonight. Get Fresh<br /><em>Delivery Tomorrow.</em></CmsSlotText></h2>
-          <div><a className="home-pill home-white" href="/shop"><ShoppingCart />Start Shopping<ArrowRight /></a>
+          <div><Link className="home-pill home-white" href="/shop"><ShoppingCart />Start Shopping<ArrowRight /></Link>
             <button type="button" className="home-pill home-on-green" onClick={() => openSitePanel("location")}><MapPin />Check Delivery Area<ArrowRight /></button></div>
           <span className="home-bag-brand" aria-hidden="true"><StorefrontBrand /></span>
         </section>

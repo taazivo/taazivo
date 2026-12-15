@@ -1,151 +1,27 @@
-"use client";
-
-import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Filter } from "lucide-react";
-import type { DeliveryAgent, DeliveryZone } from "@/lib/orderModel";
+import { SlidersHorizontal } from "lucide-react";
+import type { DeliveryAgent,DeliveryZone } from "@/lib/orderModel";
+import type { OrderFilters } from "@/lib/orderData";
 
-export function OrderFilterBar({
-  status,
-  batch,
-  q: initialQ,
-  delivery: initialDelivery,
-  zone: initialZone,
-  payment: initialPayment,
-  agent: initialAgent,
-  zones,
-  agents,
-}: {
-  status: string;
-  batch: string;
-  q: string;
-  delivery: string;
-  zone: string;
-  payment: string;
-  agent: string;
-  zones: DeliveryZone[];
-  agents: DeliveryAgent[];
-}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [q, setQ] = useState(initialQ);
-  const [delivery, setDelivery] = useState(initialDelivery);
-  const [zone, setZone] = useState(initialZone);
-  const [payment, setPayment] = useState(initialPayment);
-  const [agent, setAgent] = useState(initialAgent);
-
-  function applyFilters(overrides?: Partial<{ zone: string; payment: string; agent: string; delivery: string }>) {
-    const params = new URLSearchParams();
-    if (status) params.set("status", status);
-    if (batch) params.set("batch", batch);
-    const nextQ = q.trim();
-    const nextDelivery = overrides?.delivery ?? delivery;
-    const nextZone = overrides?.zone ?? zone;
-    const nextPayment = overrides?.payment ?? payment;
-    const nextAgent = overrides?.agent ?? agent;
-    if (nextQ) params.set("q", nextQ);
-    if (nextDelivery) params.set("delivery", nextDelivery);
-    if (nextZone) params.set("zone", nextZone);
-    if (nextPayment) params.set("payment", nextPayment);
-    if (nextAgent) params.set("agent", nextAgent);
-    const qs = params.toString();
-    startTransition(() => {
-      router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
-    });
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    applyFilters();
-  }
-
-  return (
-    <form className="admin-card order-filter-bar order-no-print" method="get" action="/admin/orders" onSubmit={handleSubmit}>
-      <input type="hidden" name="status" value={status} />
-      {batch && <input type="hidden" name="batch" value={batch} />}
-      <label className="order-filter-search">
-        Search order / customer / phone
-        <input
-          name="q"
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Enter order ID, customer name or phone"
-        />
-      </label>
-      <label>
-        Delivery date
-        <input
-          name="delivery"
-          type="date"
-          value={delivery}
-          onChange={(e) => {
-            setDelivery(e.target.value);
-            applyFilters({ delivery: e.target.value });
-          }}
-        />
-      </label>
-      <label>
-        Area
-        <select
-          name="zone"
-          value={zone}
-          onChange={(e) => {
-            setZone(e.target.value);
-            applyFilters({ zone: e.target.value });
-          }}
-        >
-          <option value="">All zones</option>
-          {zones.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Payment status
-        <select
-          name="payment"
-          value={payment}
-          onChange={(e) => {
-            setPayment(e.target.value);
-            applyFilters({ payment: e.target.value });
-          }}
-        >
-          <option value="">All</option>
-          <option value="pending">Pending</option>
-          <option value="collected">Paid</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </label>
-      <label>
-        Agent
-        <select
-          name="agent"
-          value={agent}
-          onChange={(e) => {
-            setAgent(e.target.value);
-            applyFilters({ agent: e.target.value });
-          }}
-        >
-          <option value="">All agents</option>
-          {agents.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="order-filter-actions">
-        <button type="submit" className="admin-primary" disabled={pending}>
-          <Filter size={15} aria-hidden /> {pending ? "Filtering…" : "Filter"}
-        </button>
-        <Link href="/admin/orders" className="admin-secondary">
-          Reset
-        </Link>
+export function OrderFilterBar({filters:f,zones,agents}:{filters:OrderFilters;zones:DeliveryZone[];agents:DeliveryAgent[]}){
+  return <form className="admin-card ops-filter" key={JSON.stringify(f)}>
+    {f.status&&<input type="hidden" name="status" value={f.status}/>}
+    {f.batch&&<input type="hidden" name="batch" value={f.batch}/>}
+    <input type="search" name="q" aria-label="Search orders" defaultValue={f.q} placeholder="Search order ID, customer or phone" maxLength={100}/>
+    <input type="date" name="delivery" aria-label="Delivery date" defaultValue={f.delivery}/>
+    <select name="zone" aria-label="Delivery area" defaultValue={f.zone}><option value="">All areas</option>{zones.map(z=><option key={z.id} value={z.id}>{z.name}</option>)}</select>
+    <select name="payment" aria-label="Payment status" defaultValue={f.payment}><option value="">Payment status</option>
+      <option value="pending">Pending</option><option value="collected">Paid</option><option value="cancelled">Cancelled</option></select>
+    <details open={Boolean(f.pin||f.locality||f.date||f.agent)}>
+      <summary className="admin-secondary"><SlidersHorizontal/> Filters</summary>
+      <div className="ops-filter">
+        <label>Order date<input type="date" name="date" defaultValue={f.date}/></label>
+        <label>PIN code<input name="pin" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" defaultValue={f.pin}/></label>
+        <label>Locality<input name="locality" maxLength={100} defaultValue={f.locality}/></label>
+        <label>Agent<select name="agent" defaultValue={f.agent}><option value="">All agents</option>{agents.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
       </div>
-    </form>
-  );
+    </details>
+    <button className="admin-secondary">Apply</button>
+    {Object.values(f).some(Boolean)&&<Link href="/admin/orders">Reset</Link>}
+  </form>;
 }

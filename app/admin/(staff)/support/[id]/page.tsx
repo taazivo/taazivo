@@ -13,9 +13,9 @@ import "@/app/account/support/support.css";
 
 export const metadata = { title: "Support ticket" };
 export default async function StaffTicket({ params }: { params: Promise<{ id: string }> }) {
-  const { auth, role } = await requireAdmin();
+  const { auth, role, modules } = await requireAdmin();
   const { id } = await params;
-  if (!canManageSupport(role) || !isCmsId(id)) notFound();
+  if (!canManageSupport(role,modules) || !isCmsId(id)) notFound();
   const [ticket, history, agents, order] = await Promise.all([
     auth.from("taazivo_support_tickets").select("*").eq("id", id).maybeSingle<Ticket>(),
     auth.from("taazivo_support_messages").select("id,kind,body,created_at").eq("ticket_id", id).order("created_at").returns<TicketMessage[]>(),

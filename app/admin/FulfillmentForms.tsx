@@ -79,6 +79,7 @@ export function ReceiptForm({day,initialRequest,packs,suppliers}:{day:string;ini
 
 export function PackingChecklist({order}:{order:PackingOrder}) {
   const [state,action,pending]=useActionState(savePacking,{});
+  const [checked,setChecked]=useState(false);
   return <form className="admin-card catalog-admin-form order-no-print" action={action}>
     <h2>Item checklist</h2>
     <input name="order" type="hidden" value={order.id}/>
@@ -86,16 +87,17 @@ export function PackingChecklist({order}:{order:PackingOrder}) {
       <thead><tr><th>Product / pack</th><th>Requested</th><th>Packed</th><th>Quality check</th><th>Shortage / issue</th></tr></thead>
       <tbody>{order.lines.map((line)=><tr key={line.variant_id}>
         <td><input type="hidden" name="pack" value={line.variant_id}/><b>{line.product_name}</b><small>{line.pack_label}</small></td>
-        <td>{line.quantity}</td><td><input type="number" name={`quantity.${line.variant_id}`} aria-label={`Packed ${line.product_name}`}
+        <td data-column="Requested">{line.quantity}</td><td data-column="Packed"><input type="number" name={`quantity.${line.variant_id}`} aria-label={`Packed ${line.product_name}`}
           min={0} max={line.quantity} defaultValue={line.packed_quantity??0} required/></td>
-        <td><select name={`quality.${line.variant_id}`} defaultValue={line.quality} aria-label={`Quality for ${line.product_name}`}>
+        <td data-column="Quality check"><select name={`quality.${line.variant_id}`} defaultValue={line.quality} aria-label={`Quality for ${line.product_name}`}>
           <option value="pending">Pending</option><option value="passed">Passed</option><option value="rejected">Rejected</option></select></td>
-        <td><input name={`issue.${line.variant_id}`} defaultValue={line.issue} maxLength={500} aria-label={`Issue for ${line.product_name}`}/>
+        <td data-column="Shortage / issue"><input name={`issue.${line.variant_id}`} defaultValue={line.issue} maxLength={500} aria-label={`Issue for ${line.product_name}`}/>
           {line.approved&&<small className="admin-success">Quantity adjustment approved</small>}</td>
       </tr>)}</tbody>
     </table></div><FulfillmentNotice state={state}/>
+    <label className="catalog-admin-check"><input name="checked" type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>Quality and quantity reviewed</label>
     <div className="catalog-admin-toolbar"><button className="admin-secondary" disabled={pending} name="operation" value="save">Save checklist</button>
-      <button className="admin-primary" disabled={pending} name="operation" value="finish">Complete packing</button></div>
+      <button className="admin-primary" disabled={pending||!checked} name="operation" value="finish">Complete packing</button></div>
   </form>;
 }
 
@@ -105,7 +107,7 @@ export function ShortageApproval({order,line}:{order:string;line:PackingLine}) {
     <input type="hidden" name="order" value={order}/><input type="hidden" name="pack" value={line.variant_id}/>
     <input type="hidden" name="quantity" value={line.packed_quantity??0}/><input type="hidden" name="issue" value={line.issue}/>
     <span>{line.product_name} · {line.packed_quantity} of {line.quantity} packs · {line.issue}</span>
-    <button className="admin-secondary" disabled={pending} onClick={(event)=>{if(!window.confirm("Approve fewer packs and reduce the COD amount?"))event.preventDefault();}}>Approve quantity adjustment</button>
+    <button className="admin-secondary" disabled={pending} onClick={(event)=>{if(!window.confirm("Approve fewer packs and flag the prepaid difference for refund?"))event.preventDefault();}}>Approve quantity adjustment</button>
     <FulfillmentNotice state={state}/>
   </form>;
 }

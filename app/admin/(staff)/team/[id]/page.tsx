@@ -11,6 +11,8 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
   if (!team) return <p role="alert">The team directory is unavailable.</p>;
   const member = team.find((entry) => entry.user_id === id);
   if (id !== "new" && (!member || member.role === "super_admin")) notFound();
+  const permissions=member?await auth.rpc("taazivo_modules",{p_user:id}):null;
+  if(permissions?.error)return <p role="alert">Cannot load current access.</p>;
   const activity = member && await auth.from("taazivo_admin_audit").select("id,action,created_at,new_value")
     .eq("new_value->>user_id", member.user_id).in("action", ["team_member_saved", "team_member_invited", "team_invitation_accepted", "team_task_assigned", "team_task_edited", "team_task_status_changed"])
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(20);
@@ -18,7 +20,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
     <Link className="cms-back" href="/admin/team">← Team & permissions</Link>
     <div className="admin-page-heading"><div><h1>{member?.display_name ?? "Add team member"}</h1>
       <p>{member ? "Update their staff profile, role and access status." : "Invite an employee by email or grant access to an existing confirmed Taazivo account."}</p></div></div>
-    <TeamForm member={member} zones={zones?.data ?? []} />
+    <TeamForm modules={permissions?.data??[]} member={member} zones={zones?.data ?? []} />
     {activity && <section className="admin-card catalog-admin-form admin-form"><h2>Recent staff activity</h2>
       {activity.error ? <p role="alert">Activity couldn’t be loaded.</p> : !activity.data.length ? <p>No recorded activity yet.</p> :
         <div className="catalog-admin-scroll"><table className="catalog-admin-table">

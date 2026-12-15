@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { NavigationLink as Link } from "@/components/NavigationLink";
 import { usePathname } from "next/navigation";
 import {
   AlarmClock, ChevronDown, Clock3, Facebook, Headphones, Heart, Instagram, Leaf, Linkedin,
@@ -154,7 +154,7 @@ function SiteHeader() {
       <div className="site-header-actions">
         <button type="button" aria-label="Search" onClick={() => { setOpenMenu(null); openPanel("search"); }}><Search /></button>
         <button type="button" aria-label="Account" onClick={() => { setOpenMenu(null); openPanel("account"); }}><UserRound /></button>
-        <a href="/shop?wishlist=1" aria-label="Favorites"><Heart /></a>
+        <Link href="/shop?wishlist=1" aria-label="Favorites"><Heart /></Link>
         <Link href="/cart" aria-label={`Cart, ${cartCount} items`} aria-current={pathname === "/cart" ? "page" : undefined}><CartGlyph count={cartCount} /></Link>
       </div>
       <button type="button" className="site-menu-toggle" ref={menuButton} aria-label={navigationOpen ? "Close menu" : "Open menu"}
@@ -178,7 +178,7 @@ function MobileDock() {
     <button type="button" onClick={() => openPanel("location")}><MapPin /><span>{slots["dock-location"]?.label || "Location"}</span></button>
     <button type="button" onClick={() => openPanel("search")}><Search /><span>{slots["dock-search"]?.label || "Search"}</span></button>
     <button type="button" onClick={() => openPanel("account")}><UserRound /><span>{slots["dock-account"]?.label || "Account"}</span></button>
-    <a href={slots["dock-favorites"]?.href || "/shop?wishlist=1"}><Heart /><span>{slots["dock-favorites"]?.label || "Favorites"}</span></a>
+    <Link href={slots["dock-favorites"]?.href || "/shop?wishlist=1"}><Heart /><span>{slots["dock-favorites"]?.label || "Favorites"}</span></Link>
     <Link href={slots["dock-cart"]?.href || "/cart"} aria-label={`Cart, ${cartCount} items`} aria-current={pathname === "/cart" ? "page" : undefined}>
       <CartGlyph count={cartCount} /><span>{slots["dock-cart"]?.label || "Cart"}</span>
     </Link>

@@ -15,11 +15,11 @@ export default async function AreaOrdersPage({searchParams}:{searchParams:Promis
   const filters=await searchParams;
   const grouping=filters.group && Object.hasOwn(groups,filters.group)?filters.group as Group:"zone";
   const day=filters.delivery==="all"?undefined:isoDay(filters.delivery)??businessDay(new Date(Date.now()+86_400_000));
-  const [zones,agents,first]=await Promise.all([readZones(auth),readAgents(auth),listStaffOrders(auth,{delivery:day},{size:500,confirmedOnly:true})]);
+  const [zones,agents,first]=await Promise.all([readZones(auth),readAgents(auth),listStaffOrders(auth,{delivery:day,payment:"collected"},{size:500,confirmedOnly:true})]);
   if(zones.error||agents.error||first.error)return <p role="alert">Area orders could not be loaded.</p>;
   const orders=[...first.data];
   for(let page=2;orders.length<(first.count??0);page++) {
-    const result=await listStaffOrders(auth,{delivery:day},{size:500,page,confirmedOnly:true});
+    const result=await listStaffOrders(auth,{delivery:day,payment:"collected"},{size:500,page,confirmedOnly:true});
     if(result.error)return <p role="alert">Area orders could not be loaded.</p>;
     if(!result.data.length)break;
     orders.push(...result.data);

@@ -1,5 +1,7 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
 import {
   Apple, ArrowDown, ArrowUp, ArrowUpDown, Carrot, ChevronDown, Filter,
@@ -119,14 +121,14 @@ export function ShopCard({ product, pack, quantity, onPack, onQuantity, liked, o
     <button type="button" className="shop-favorite" aria-label={`Favorite ${name}`} aria-pressed={liked} onClick={onWishlist}>
       <Heart fill={liked ? "currentColor" : "none"} />
     </button>
-    <a className="shop-product-image" href={productUrl(product)} aria-label={`View ${name}`}>
+    <Link className="shop-product-image" href={productUrl(product)} aria-label={`View ${name}`}>
       <img src={productPhoto(product)} alt="" onError={(event) => {
         const image = event.currentTarget;
         if (image.getAttribute("src") !== product.fallbackImage) image.src = product.fallbackImage;
       }} />
-    </a>
+    </Link>
     <div className="shop-product-info">
-      <h3><a href={productUrl(product)}>{name}</a></h3>
+      <h3><Link href={productUrl(product)}>{name}</Link></h3>
       {product.hindiName && <span className="shop-product-local" lang="hi">{product.hindiName}</span>}
       <div className="shop-product-price">
         <strong>₹{formatPrice(product.price)}<small>/{unit}</small></strong>

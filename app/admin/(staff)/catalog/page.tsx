@@ -7,13 +7,13 @@ import { AdminMetrics } from "../../OperationSummary";
 export const metadata = { title: "Catalog readiness" };
 
 export default async function AdminCatalog({ searchParams }: { searchParams: Promise<{ q?: string; issues?: string; page?: string }> }) {
-  const { auth, role } = await requireCatalog();
+  const { auth, role, modules } = await requireCatalog();
   const query = await searchParams;
   const search = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
   const term = search.toLowerCase();
   const filter = ["due", "media", "inactive"].includes(query.issues ?? "") ? query.issues! : "";
   const [catalog, overview, effective] = await Promise.all([
-    readAdminCatalog(auth), readCatalogOverview(auth, role),
+    readAdminCatalog(auth), readCatalogOverview(auth, role,modules),
     auth.from("taazivo_effective_prices").select("product_variant_id,price_paise,effective_on"),
   ]);
   if (!catalog || effective.error) return <p className="admin-error" role="alert">Catalog readiness could not be loaded.</p>;

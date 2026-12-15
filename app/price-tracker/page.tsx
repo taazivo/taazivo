@@ -1,5 +1,7 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -168,7 +170,7 @@ export default function PriceTracker() {
 
         <section className="tracker-section">
           <SectionTitle title={<>Today’s Biggest <em>Price Drops</em></>} text="Items with the highest reductions from their previous listed price.">
-            <a className="home-pill" href="/shop?deals=1">View All Price Drops<ArrowRight /></a>
+            <Link className="home-pill" href="/shop?deals=1">View All Price Drops<ArrowRight /></Link>
           </SectionTitle>
           {stats.drops.length ? <div className="tracker-drops">{stats.drops.slice(0, 4).map((entry) => <ProduceCard key={entry.id} product={entry} rows={rows} drop />)}</div> :
             <div className="tracker-panel tracker-empty">No price drops in the latest catalog.</div>}
@@ -245,8 +247,8 @@ export default function PriceTracker() {
       </div>
 
       <section className="home-shop-banner home-wide tracker-banner"><h2>Shop Smarter with<br />Taazivo Price Tracker</h2>
-        <a className="home-pill home-white" href="#price-trend"><TrendingUp />Open Price Tracker<ArrowRight /></a>
-        <a className="home-pill home-on-green" href="/shop"><ShoppingCart />Shop Fresh Produce<ArrowRight /></a>
+        <Link className="home-pill home-white" href="#price-trend"><TrendingUp />Open Price Tracker<ArrowRight /></Link>
+        <Link className="home-pill home-on-green" href="/shop"><ShoppingCart />Shop Fresh Produce<ArrowRight /></Link>
       </section>
     </main>
   </div>;
@@ -267,8 +269,8 @@ function ProduceCard({ product, rows, drop, tracked, onTrack }: {
   const trend = priceSeries(product, rows, 7);
   return <article className={drop ? "tracker-produce tracker-drop" : "tracker-produce"}>
     {drop && <span className="tracker-drop-badge"><ArrowDown />{Math.abs(change)}%</span>}
-    <a href={productUrl(product)} className="tracker-produce-photo" aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" /></a>
-    <div><h3><a href={productUrl(product)}>{productName(product)}</a></h3>
+    <Link href={productUrl(product)} className="tracker-produce-photo" aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" /></Link>
+    <div><h3><Link href={productUrl(product)}>{productName(product)}</Link></h3>
       <p><strong>₹{money(product.price)}/{unitName(product)}</strong>{drop ? <del>₹{money(product.previousPrice)}/{unitName(product)}</del> :
         change !== 0 && <small className={change > 0 ? "is-rising" : ""}>{change > 0 ? "↑" : "↓"} {Math.abs(change)}%</small>}</p>
       {drop && <span className="tracker-saving">Save ₹{money(product.previousPrice - product.price)}/{unitName(product)}</span>}
@@ -301,10 +303,10 @@ function Planner({ title, Icon, products, onRemove }: {
 }) {
   return <article className="tracker-panel tracker-planner-card"><h3><Icon />{title}</h3>
     {products.length ? <div className={onRemove ? "tracker-watch-items" : "tracker-planner-items"}>
-      {products.map((product) => <div key={product.id}><a href={productUrl(product)}>
+      {products.map((product) => <div key={product.id}><Link href={productUrl(product)}>
         <img src={productPhoto(product)} alt="" loading="lazy" /><b>{productName(product).split(" / ")[0]}</b>
         <strong>₹{money(product.price)}/{unitName(product)}</strong>
-      </a>{onRemove && <button type="button" aria-label={`Stop tracking ${productName(product)}`} onClick={() => onRemove(product.id)}>Remove</button>}</div>)}
+      </Link>{onRemove && <button type="button" aria-label={`Stop tracking ${productName(product)}`} onClick={() => onRemove(product.id)}>Remove</button>}</div>)}
     </div> : <p>{onRemove ? "Use Track to add produce to your watchlist." : "No matching picks in the available prices."}</p>}
   </article>;
 }

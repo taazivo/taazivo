@@ -11,6 +11,11 @@ export function useStorefrontCatalog({ history = false, historyProduct = "", ref
   const [catalog, setCatalog] = useState<CatalogState>(() => {
     const cached = catalogMemoryCache.get(query);
     if (cached && cached.expiresAt > Date.now()) return cached.state;
+    // Show the current public catalog while product-specific history loads.
+    const base = historyProduct && catalogMemoryCache.get("");
+    if (base && base.expiresAt > Date.now() && base.state.items.some(item => item.id === historyProduct)) {
+      return { ...base.state, rows: [], loading: true };
+    }
     return { items: [], categories: [], rows: [], loading: true, error: false };
   });
 
@@ -37,7 +42,13 @@ export function useStorefrontCatalog({ history = false, historyProduct = "", ref
             loading: false,
             error: false,
           };
-          catalogMemoryCache.set(query, { state: nextState, expiresAt: Date.now() + 30_000 });
+          const expiresAt = Date.now() + 30_000;
+          if (historyProduct) {
+            // Avoid holding a separate full catalog for every product visited.
+            catalogMemoryCache.set("", { state: { ...nextState, rows: [] }, expiresAt });
+          } else {
+            catalogMemoryCache.set(query, { state: nextState, expiresAt });
+          }
           setCatalog(nextState);
         }
       } catch {

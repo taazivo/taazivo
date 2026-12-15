@@ -6,9 +6,9 @@ import { indiaDateTime } from "@/lib/adminTime";
 import { downloadCatalogCsv } from "@/lib/catalogCsv";
 import { taskModules, taskStatuses, type TeamTask } from "@/lib/teamTasks";
 import { assignTeamTask, readTaskActivity, updateTeamTask } from "./teamActions";
-import { AdminMetrics } from "./OperationSummary";
 
-const views = ["All tasks", "Today", "Upcoming", "Completed"] as const;
+
+const views = ["All tasks", "Pending", "In progress", "Completed", "Today", "Upcoming"] as const;
 const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short" });
 const taskDay = (task: TeamTask) => dayFormat.format(new Date(task.due_at));
 
@@ -52,7 +52,7 @@ export function TeamTasksWorkspace({ tasks, today, assignees }: {
   const overdue = tasks.filter((task) => task.status !== "completed" && Date.parse(task.due_at) < Date.now());
   const rows = tasks.filter((task) => {
     const day = taskDay(task);
-    const inView = view === "All tasks" || (view === "Completed" ? task.status === "completed" :
+    const inView = view==="Pending"?task.status==="pending":view==="In progress"?task.status==="in_progress":view === "All tasks" || (view === "Completed" ? task.status === "completed" :
       view === "Upcoming" ? day > today && task.status !== "completed" :
         day === today || (day < today && task.status !== "completed"));
     return inView && (!employee || employee === task.assignee_id) && (!priority || priority === task.priority) && (!status || task.status === status) && (!due || day === due) &&
@@ -82,21 +82,15 @@ export function TeamTasksWorkspace({ tasks, today, assignees }: {
         setError("");
         setMessage("");
         dialog.current?.showModal();
-      }}><Plus size={16} aria-hidden="true" /> Create task</button>}
+      }}><Plus size={16} aria-hidden="true" /> New task</button>}
     </div>
     {message && <p role="status">{message}</p>}
-    <AdminMetrics metrics={[
-      { label: "Total tasks", value: tasks.length },
-      { label: "Pending", value: tasks.filter((task) => task.status === "pending").length },
-      { label: "In progress", value: tasks.filter((task) => task.status === "in_progress").length },
-      { label: "Completed", value: tasks.filter((task) => task.status === "completed").length },
-      { label: "Overdue", value: overdue.length },
-    ]} />
-    <div className="order-admin-tabs admin-task-tabs" aria-label="Task views">
+    <div className="admin-tabbar" aria-label="Task views">
       {views.map((name) => <button key={name} className="admin-secondary" aria-pressed={name === view} onClick={() => {
         setView(name); setDue(""); setStatus(""); setPage(1);
       }}>{name}</button>)}
     </div>
+    {overdue.length>0&&<p>{overdue.length} overdue</p>}
     <section className="admin-card admin-table-panel" aria-label="Team task list">
       <div className="catalog-admin-toolbar admin-table-toolbar">
         <label>Search<input type="search" placeholder="Search team tasks…" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} /></label>

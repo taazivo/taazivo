@@ -5,18 +5,18 @@ import { canEditWebsite, canManageOrders, canManageSupport, canReadCatalog } fro
 export const metadata = { title: "Search admin" };
 
 export default async function AdminSearch({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { auth, role } = await requireAdmin();
+  const { auth, role, modules } = await requireAdmin();
   const { q } = await searchParams;
   const term = typeof q === "string" ? q.trim().slice(0, 80) : "";
   const searchable = term.length >= 2;
   const pattern = `%${term.replace(/[\\%_*]/g, "\\$&")}%`;
   const [products, orders, customers, articles, tickets] = searchable ? await Promise.all([
-    canReadCatalog(role) ? auth.from("products").select("id,name").eq("is_demo", false).ilike("name", pattern).order("name").limit(12) : null,
-    canManageOrders(role) ? auth.from("taazivo_orders").select("id,order_number").ilike("order_number", pattern).order("created_at", { ascending: false }).limit(12) : null,
-    canManageOrders(role) ? auth.from("taazivo_orders").select("customer_id,address_snapshot").ilike("address_snapshot->>full_name", pattern)
+    canReadCatalog(role,modules) ? auth.from("products").select("id,name").eq("is_demo", false).ilike("name", pattern).order("name").limit(12) : null,
+    canManageOrders(role,modules) ? auth.from("taazivo_orders").select("id,order_number").ilike("order_number", pattern).order("created_at", { ascending: false }).limit(12) : null,
+    canManageOrders(role,modules) ? auth.from("taazivo_orders").select("customer_id,address_snapshot").ilike("address_snapshot->>full_name", pattern)
       .not("customer_id", "is", null).order("created_at", { ascending: false }).limit(30) : null,
     canEditWebsite(role) ? auth.from("taazivo_blog_posts").select("slug,title").ilike("title", pattern).order("title").limit(12) : null,
-    canManageSupport(role) ? auth.from("taazivo_support_tickets").select("id,name").ilike("name", pattern).order("updated_at", { ascending: false }).limit(12) : null,
+    canManageSupport(role,modules) ? auth.from("taazivo_support_tickets").select("id,name").ilike("name", pattern).order("updated_at", { ascending: false }).limit(12) : null,
   ]) : [null, null, null, null, null];
   const customerNames = new Map(customers?.data?.map(({ customer_id, address_snapshot }) =>
     [customer_id, address_snapshot?.full_name as string]));

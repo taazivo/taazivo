@@ -1,4 +1,4 @@
-import Link from "next/link";
+
 import { notFound } from "next/navigation";
 import { readAdminCatalog, requireCatalog } from "@/lib/catalogAdmin";
 import { CategoryForm } from "../../../CatalogForms";
@@ -11,8 +11,6 @@ export default async function CategoryEditorPage({ params }: { params: Promise<{
   const category = catalog.categories.find((entry) => entry.id === id);
   if (id !== "new" && !category) notFound();
   return <>
-    <Link className="cms-back" href="/admin/categories">← Categories</Link>
-    <div className="admin-page-heading"><div><h1>{category?.name ?? "Add category"}</h1></div></div>
     <CategoryForm key={id} category={category} categories={catalog.categories} products={catalog.products} />
   </>;
 }

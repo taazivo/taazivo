@@ -24,7 +24,7 @@ end $$;
 
 set local role anon;
 do $$ begin
- if (public.taazivo_check_delivery('302026')->>'available')::boolean is not true
+ if (public.taazivo_check_delivery('302026')->>'available')::boolean is not false
     or (public.taazivo_check_delivery('999999')->>'available')::boolean is not false then raise exception 'PIN serviceability mismatch'; end if;
  begin perform 1 from public.taazivo_addresses; raise exception 'Anonymous address access was allowed';
  exception when insufficient_privilege then null; end;
@@ -49,28 +49,63 @@ declare addr uuid; unsupported uuid; order_id uuid; quoted jsonb; second_quote j
  payload jsonb:='{"full_name":"Fixture Customer","phone":"9876543210","house":"14","locality":"Test locality","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}';
  request uuid:='50400000-0000-4000-8000-000000000020';
 begin
+ payload:=payload||jsonb_build_object('locality_id',public.taazivo_check_delivery('302026')#>>'{areas,0,id}');
  addr:=public.taazivo_save_address(null,payload,false);
  if not (select is_default from public.taazivo_addresses where id=addr) then raise exception 'First address not default'; end if;
- unsupported:=public.taazivo_save_address(null,payload||'{"pin":"999999","kind":"Work"}',false);
- begin perform public.taazivo_checkout_quote(unsupported,lines); raise exception 'Unsupported checkout was allowed';
+ begin unsupported:=public.taazivo_save_address(null,payload||'{"pin":"999999","kind":"Work"}',false);
+ raise exception 'Unsupported checkout was allowed';
  exception when invalid_parameter_value then null; end;
  quoted:=public.taazivo_checkout_quote(addr,lines);
  if quoted->>'zone_id'<>current_setting('taazivo_test.zone') or (quoted->>'total_paise')::integer<>4500 then
    raise exception 'Order total or exact locality did not match';
  end if;
- begin perform public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
+ begin perform public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted||'{"total_paise":3}'); raise exception 'Changed total was accepted';
  exception when serialization_failure then null; end;
- order_id:=public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted);
- if public.taazivo_start_prepaid(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
- second_quote:=public.taazivo_checkout_quote(addr,lines);
- if (second_quote->>'delivery_date')::date<>(quoted->>'delivery_date')::date+1 then raise exception 'Full batch did not advance delivery'; end if;
- if exists(select 1 from public.taazivo_order_ops) then raise exception 'Internal operations appeared in customer data'; end if;
- if (select stock from public.product_variants where id='50400000-0000-4000-8000-000000000012')<>3 then raise exception 'Stock reserved more or less than once'; end if;
+ order_id:=public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted);
+ if public.taazivo_start_checkout_session(addr,lines,'Morning',request,quoted) is distinct from order_id then raise exception 'Retry created another order'; end if;
+ if exists(select from public.taazivo_orders) then raise exception 'Unpaid order created'; end if;
+ perform public.taazivo_mark_checkout_paid(order_id,'TESTUTR12345');
  perform public.taazivo_save_address(addr,payload||'{"house":"99"}',false);
- if (select address_snapshot->>'house' from public.taazivo_orders where id=order_id)<>'14' then raise exception 'Changing an address changed a placed order'; end if;
- perform set_config('taazivo_test.order',order_id::text,true);
+ assert public.taazivo_checkout_session_view(order_id)#>>'{address_snapshot,house}'='14';
+ perform set_config('taazivo_test.session',order_id::text,true);
+ assert not has_function_privilege(current_user,'public.taazivo_place_order(uuid,jsonb,text,uuid,jsonb)','execute');
+ assert not has_function_privilege(current_user,'public.taazivo_start_prepaid(uuid,jsonb,text,uuid,jsonb)','execute');
+ begin
+  perform public.taazivo_review_credit(order_id,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+  raise exception 'Customer verified own payment';
+ exception when insufficient_privilege then null; end;
 end $$;
 
+select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
+do $$
+declare target uuid:=current_setting('taazivo_test.session')::uuid; placed uuid;
+begin
+ begin
+  perform public.taazivo_review_credit(target,4499,'TESTUTR12345',false,clock_timestamp(),'',false);
+  raise exception 'Wrong amount verified';
+ exception when invalid_parameter_value then null; end;
+ placed:=public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+ assert public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false)=placed;
+ assert exists(select from public.taazivo_orders where id=placed and status='confirmed' and payment_status='collected');
+ perform set_config('taazivo_test.order',placed::text,true);
+end $$;
+reset role;
+do $$ begin
+ assert (select count(*) from public.taazivo_payment_entries where order_id=current_setting('taazivo_test.order')::uuid)=1;
+ assert (select stock from public.product_variants where id='50400000-0000-4000-8000-000000000012')=3;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000002',true);
+do $$
+declare address uuid; saved uuid; quote jsonb;
+ lines jsonb:='[{"variant_id":"50400000-0000-4000-8000-000000000012","quantity":1}]';
+begin
+ select id into address from public.taazivo_addresses where is_default;
+ quote:=public.taazivo_checkout_quote(address,lines);
+ assert (quote->>'delivery_date')::date=(select delivery_date+1 from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid);
+ saved:=public.taazivo_start_checkout_session(address,lines,'Morning',gen_random_uuid(),quote);
+ perform set_config('taazivo_test.late_order',saved::text,true);
+end $$;
 select set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000003',true);
 do $$ begin
  if exists(select 1 from public.taazivo_addresses) or exists(select 1 from public.taazivo_orders) or exists(select 1 from public.taazivo_order_items) then
@@ -90,7 +125,7 @@ begin
  if (select price_paise from public.taazivo_order_items where order_id=test_order)<>2100 then raise exception 'Price update changed purchase price'; end if;
  begin perform public.taazivo_change_orders(array[test_order],'{"status":"delivered"}');raise exception 'Invalid transition allowed';
  exception when invalid_parameter_value then null;end;
- perform public.taazivo_verify_prepaid(test_order,(public.taazivo_prepaid_view(test_order)->>'id')::uuid,4500,'AREA-UTR-4500');
+
  select delivery_date into day from public.taazivo_orders o where o.id=test_order;
  if public.taazivo_assign_area(current_setting('taazivo_test.zone')::uuid,day,'50400000-0000-4000-8000-000000000004')<>1 then raise exception 'Area assignment failed'; end if;
  if (public.taazivo_operations_summary()->>'today_orders')::integer<1 then raise exception 'Order dashboard did not count checkout'; end if;

@@ -23,16 +23,24 @@ insert into public.product_prices(product_variant_id,price_paise,effective_on) v
  ('50500000-0000-4000-8000-000000000013',3900,(now() at time zone 'Asia/Kolkata')::date);
 
 set local role authenticated;
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
+select public.taazivo_save_zone(null,'{"name":"Test service","city":"Jaipur","state":"Rajasthan","slots":["Standard delivery"],"rules":[{"pin":"302026","locality":"Bhankrota"}],"fee_paise":0,"minimum_paise":0,"is_active":true}');
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
 do $$
 declare addr uuid; order_id uuid; quote jsonb;
  lines jsonb:='[{"variant_id":"50500000-0000-4000-8000-000000000012","quantity":2},{"variant_id":"50500000-0000-4000-8000-000000000013","quantity":1}]';
 begin
- addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}',false);
+ addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}'::jsonb||jsonb_build_object('locality_id',public.taazivo_check_delivery('302026')#>>'{areas,0,id}'),false);
  quote:=public.taazivo_checkout_quote(addr,lines);
- order_id:=public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ order_id:=public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
+ assert public.taazivo_customer_directory()->>'total'='0', 'Unpaid checkout counted';
+ order_id:=public.taazivo_review_credit(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000',false,clock_timestamp(),'',false);
+ assert public.taazivo_customer_directory()->>'total'='1', 'Paid customer missing';
+ assert public.taazivo_customer_directory()#>>'{rows,0,paid}'='1';
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
  begin
-  perform public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
+  perform public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
   raise exception 'Preorder capacity was exceeded';
  exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.fulfillment_order',order_id::text,true);
@@ -40,8 +48,6 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
-select public.taazivo_verify_prepaid(id,(public.taazivo_prepaid_view(id)->>'id')::uuid,total_paise,'FULFILL-UTR-6000')
-from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid;
 reset role;
 update public.taazivo_delivery_batches set closed_at=now()
 where id=(select batch_id from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid);
@@ -97,12 +103,56 @@ end $$;
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
 select public.taazivo_approve_shortage(current_setting('taazivo_test.fulfillment_order')::uuid,'50500000-0000-4000-8000-000000000012',1,'One pack damaged');
 select public.taazivo_save_packing(current_setting('taazivo_test.fulfillment_order')::uuid,'[]',true);
+do $$ begin
+ begin perform public.taazivo_save_packing(current_setting('taazivo_test.fulfillment_order')::uuid,'[]',true);
+ raise exception 'Duplicate packing accepted'; exception when invalid_parameter_value then null; end;
+end $$;
+do $$
+declare
+  day date:=current_setting('taazivo_test.fulfillment_day')::date;
+  chosen jsonb:=jsonb_build_array(jsonb_build_object('id',current_setting('taazivo_test.fulfillment_order'),'status','packed','agent_id',null));
+  agent uuid:='50500000-0000-4000-8000-000000000005';
+begin
+  begin
+    perform public.taazivo_dispatch_selection(day,chosen||jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'status','packed','agent_id',null)),agent,false);
+    raise exception 'Unavailable order was ignored';
+  exception when serialization_failure then null; end;
+  assert public.taazivo_dispatch_selection(day,chosen,agent,false)=1;
+  begin
+    perform public.taazivo_dispatch_selection(day,chosen,agent,true);
+    raise exception 'Stale assignment allowed';
+  exception when serialization_failure then null; end;
+  chosen:=jsonb_set(chosen,'{0,agent_id}',to_jsonb(agent));
+  begin
+    assert public.taazivo_dispatch_selection(day,chosen,null,true)=1;
+    assert public.taazivo_delivery_workspace(day)#>>'{0,status}'='ready_for_dispatch';
+    raise exception 'rollback test release' using errcode='ZX001';
+  exception when sqlstate 'ZX001' then null; end;
+end $$;
 select public.taazivo_change_orders(array[current_setting('taazivo_test.fulfillment_order')::uuid],
- '{"status":"ready_for_dispatch","agent_id":"50500000-0000-4000-8000-000000000005","delivery_sequence":1}');
+ '{"agent_id":"50500000-0000-4000-8000-000000000005","delivery_sequence":1}');
+select public.taazivo_save_team_member('{"email":"phase5-agent@example.test","display_name":"Field manager","role":"delivery_agent","employee_code":"FIELD01","active":true,"modules":["procurement","packing","release"]}');
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000005',true);
+do $$ declare target uuid:=current_setting('taazivo_test.fulfillment_order')::uuid; key uuid:=gen_random_uuid();
+begin
+ assert public.taazivo_fulfillment_access('packing') and public.taazivo_fulfillment_access('procurement');
+ begin
+   perform public.taazivo_dispatch_selection(current_date,'[]'::jsonb,null,true);
+   raise exception 'Field agent allowed bulk changes';
+ exception when insufficient_privilege then null; end;
+ assert not public.taazivo_fulfillment_access('dispatch') and not public.taazivo_can_manage_orders();
+ assert public.taazivo_delivery_workspace(current_setting('taazivo_test.fulfillment_day')::date)#>>'{0,status}'='packed';
+ perform public.taazivo_delivery_step(target,key,'ready_for_dispatch','',null);
+ perform public.taazivo_delivery_step(target,key,'ready_for_dispatch','',null);
+end $$;
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
 do $$ begin
  if (select total_paise from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid)<>6000 then
-   raise exception 'Packing adjustment did not update COD total';
+   raise exception 'Packing adjustment did not update prepaid total';
  end if;
+ assert public.taazivo_my_refunds(current_setting('taazivo_test.fulfillment_order')::uuid) is null;
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
+ assert public.taazivo_my_refunds(current_setting('taazivo_test.fulfillment_order')::uuid)->>'outstanding'='2100';
 end $$;
 
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000006',true);

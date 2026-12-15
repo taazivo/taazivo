@@ -1,5 +1,7 @@
 "use client";
 
+import { NavigationLink as Link } from "@/components/NavigationLink";
+
 import { useMemo } from "react";
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
@@ -30,14 +32,14 @@ export default function CartPage() {
     <main className="cart-page">
       <section className="cart-content container">
         <div className="cart-title">
-          <a className="cart-back" href="/shop">
+          <Link className="cart-back" href="/shop">
             Continue shopping <ArrowLeft size={17} />
-          </a>
+          </Link>
           <span className="eyebrow" style={{ marginTop: "14px" }}>
             <ShoppingBag size={17} /> YOUR BASKET
           </span>
           <h1>
-            Your Cart <small>{cartCount} items</small>
+            Your Cart <small>{cartCount} {cartCount === 1 ? "item" : "items"}</small>
           </h1>
         </div>
         {!loading && !error && missing.length > 0 && <div className="cart-empty" role="status">
@@ -51,9 +53,9 @@ export default function CartPage() {
             <ShoppingBag size={42} />
             <h2>Your basket is empty</h2>
             <p>Browse today’s fresh produce and add something you love.</p>
-            <a className="btn primary" href="/shop">
+            <Link className="btn primary" href="/shop">
               Shop Fresh <ArrowLeft size={18} />
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="cart-layout">
@@ -107,7 +109,7 @@ export default function CartPage() {
             <aside className="cart-summary">
               <h2>Order Summary</h2>
               <div>
-                <span>Subtotal ({saleCount} items)</span>
+                <span>Subtotal ({saleCount} {saleCount === 1 ? "item" : "items"})</span>
                 <b>₹{money(subtotal)}</b>
               </div>
               <div>
@@ -120,7 +122,7 @@ export default function CartPage() {
                 <strong>₹{money(subtotal)}</strong>
               </div>
               <p>Delivery date is confirmed after you enter your PIN code.</p>
-              <a className="btn primary" href="/checkout">Continue to checkout <ArrowLeft size={17} /></a>
+              <Link className="btn primary" href="/checkout">Continue to checkout <ArrowLeft size={17} /></Link>
             </aside>
           </div>
         )}

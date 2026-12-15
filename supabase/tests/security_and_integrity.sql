@@ -80,7 +80,8 @@ select set_config('request.jwt.claim.sub','70700000-0000-4000-8000-000000000001'
 do $$
 declare purchase uuid:='70700000-0000-4000-8000-000000000004';
 begin
-  perform public.taazivo_record_payment(purchase,gen_random_uuid(),'refund','upi',10000,'PHASE7-REFUND','Recorded offline refund');
+  perform public.taazivo_approve_refund(purchase,purchase,false,10000,'Cancellation');
+  perform public.taazivo_issue_refund(purchase,10000,'PHASE7-REFUND');
   if (select count(*) from public.taazivo_payment_entries where order_id=purchase)<>2 then
     raise exception 'Cancelled order did not keep its receipt and refund history';
   end if;

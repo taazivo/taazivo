@@ -19,7 +19,7 @@ export function Archive({
       onSubmit={(event) => {
         if (
           !confirm(
-            `Delete this ${kind} from the dashboard? Historical records will be retained.`,
+            `Archive this ${kind} from the dashboard? Historical records will be retained.`,
           )
         )
           event.preventDefault();
@@ -32,7 +32,7 @@ export function Archive({
         style={{ color: "#a52922" }}
         disabled={pending || blocked}
       >
-        Delete {kind}
+        {kind === "zone" ? "Delete zone" : "Archive order"}
       </button>
       <small>
         {blocked

@@ -117,9 +117,17 @@ begin
  r:=public.taazivo_record_payment(order_id,'60600000-0000-4000-8000-000000000018','receipt','upi',10000,'PHASE6-UPI-REF','Verified');
  if r is distinct from public.taazivo_record_payment(order_id,'60600000-0000-4000-8000-000000000018','receipt','upi',10000,'PHASE6-UPI-REF','Verified') then
    raise exception 'Payment retry failed'; end if;
- perform public.taazivo_record_payment(order_id,'60600000-0000-4000-8000-000000000019','refund','upi',2500,'PHASE6-REFUND-REF','Partial refund already issued');
+ begin perform public.taazivo_record_payment(order_id,gen_random_uuid(),'refund','upi',2500,'BYPASS-REFUND','Bypass');
+ raise exception 'Refund bypassed approval';exception when invalid_parameter_value then null;end;
+ perform public.taazivo_approve_refund('60600000-0000-4000-8000-000000000019',order_id,false,2500,'Missing item');
+ begin perform public.taazivo_issue_refund('60600000-0000-4000-8000-000000000019',2501,'PHASE6-REFUND-REF');
+ raise exception 'Wrong transfer matched';exception when invalid_parameter_value then null;end;
+ perform public.taazivo_issue_refund('60600000-0000-4000-8000-000000000019',2500,'PHASE6-REFUND-REF');
+ perform public.taazivo_issue_refund('60600000-0000-4000-8000-000000000019',2500,'PHASE6-REFUND-REF');
+ assert jsonb_array_length(public.taazivo_refund_register())=1;
+
  begin
-   perform public.taazivo_record_payment(order_id,gen_random_uuid(),'refund','upi',7501,'PHASE6-OVER-REFUND','Over amount');
+   perform public.taazivo_approve_refund(gen_random_uuid(),order_id,false,7501,'Over amount');
    raise exception 'Refund above outstanding balance accepted';
  exception when invalid_parameter_value then null; end;
  perform public.taazivo_record_expense('60600000-0000-4000-8000-000000000020',day,'packaging',700,'Packaging fixture',null);

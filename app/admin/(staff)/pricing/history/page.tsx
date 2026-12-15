@@ -1,52 +1,50 @@
 import Link from "next/link";
-import { readAdminCatalog, readPriceHistory, requireCatalog, businessDay } from "@/lib/catalogAdmin";
-import { indiaDateTime } from "@/lib/adminTime";
-import { isCmsId } from "@/lib/cmsModel";
-import { money } from "@/lib/storefrontCatalog";
+import {readAdminCatalog, requireCatalog, businessDay,type AdminPrice} from "@/lib/catalogAdmin";
+import {indiaDateTime} from "@/lib/adminTime";
+import {money} from "@/lib/storefrontCatalog";
+import {HistoryExport} from "../../../HistoryExport";
+import {CollectionTrend} from "../../../OperationSummary";
 
-export const metadata = { title: "Price history" };
-export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ variant?: string; page?: string }> }) {
-  const query = await searchParams;
-  const variant = isCmsId(query.variant) ? query.variant : undefined;
-  const page = /^\d{1,4}$/.test(query.page ?? "") ? Math.max(1, Number(query.page)) : 1;
-  const { auth } = await requireCatalog();
-  const [catalog, history, audit] = await Promise.all([
-    readAdminCatalog(auth), readPriceHistory(auth, variant, page),
-    auth.from("taazivo_admin_audit").select("id,action,created_at,new_value")
-      .in("action", ["prices_published", "prices_scheduled"]).order("created_at", { ascending: false }).limit(10),
-  ]);
-  const packs = new Map(catalog?.products.flatMap((product) => product.product_variants.map((pack) =>
-    [pack.id, `${product.display_name || product.name} · ${pack.label} (${pack.sku})`] as const)));
-  const today = businessDay();
-  const href = (number: number) => `/admin/pricing/history?page=${number}${variant ? `&variant=${variant}` : ""}`;
+export const metadata={title:"Price history"};
+export default async function HistoryPage({searchParams}:{searchParams:Promise<{variant?:string;days?:string;page?:string}>}){
+  const query=await searchParams;
+  const {auth}=await requireCatalog();
+  const catalog=await readAdminCatalog(auth);
+  if(!catalog)return <p role="alert">Catalog unavailable.</p>;
+  const packs=catalog.products.flatMap(p=>p.product_variants.map(v=>({id:v.id,name:(p.display_name||p.name)+" / "+v.label+" · "+v.sku})));
+  const pack=packs.find(p=>p.id===query.variant)??packs[0];
+  if(!pack)return <p>No selling packs have been created.</p>;
+  const days=[7,30,90,365].includes(Number(query.days))?Number(query.days):7;
+  const today=businessDay();
+  const since=new Date(Date.parse(today)-(days-1)*86400000).toISOString().slice(0,10);
+  const history=await auth.from("price_history").select("price_paise,effective_on,created_at,product_variant_id")
+    .eq("product_variant_id",pack.id).gte("effective_on",since).lte("effective_on",today).order("effective_on",{ascending:false}).returns<AdminPrice[]>();
+  if(history.error)return <p role="alert">Price history could not be loaded.</p>;
+  const rows=history.data;
+  const page=Math.max(1,Math.min(Math.ceil(rows.length/8),Number.parseInt(query.page??"1",10)||1));
+  const href=(n:number)=>"?"+new URLSearchParams({variant:pack.id,days:String(days),page:String(n)});
+  const csv=rows.map(r=>[r.effective_on,pack.name,(r.price_paise/100).toFixed(2),r.created_at?indiaDateTime(r.created_at):""]);
   return <>
-    <div className="admin-page-heading"><div><h1>Price history</h1><p>Published selling prices and upcoming scheduled prices.</p></div>
-      <Link className="admin-secondary" href="/admin/pricing">Daily Pricing</Link></div>
-    <form className="admin-card catalog-admin-toolbar">
-      <label>Product pack<select name="variant" defaultValue={variant ?? ""}>
-        <option value="">All packs</option>{[...packs].map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
-      <button type="submit" className="admin-secondary">Filter</button>
+    <div className="admin-page-heading"><div><h1>Price history</h1><p>Review the selling price history shown on the existing Price Tracker.</p></div><HistoryExport rows={csv}/></div>
+    <nav className="ops-tabs"><Link href="/admin/pricing">Daily price editor</Link><Link href={href(1)} aria-current="page">Price history</Link></nav>
+    <form className="admin-card ops-filter" key={pack.id+days}>
+      <label>Product / selling pack<select name="variant" defaultValue={pack.id}>{packs.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label>Period<select name="days" defaultValue={days}>{[7,30,90,365].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label>
+      <button className="admin-secondary">Apply</button>
     </form>
-    <section className="admin-card">
-      {history.error || !catalog ? <p role="alert">Price history could not be loaded.</p> : history.data.length ?
-        <div className="catalog-admin-scroll"><table className="catalog-admin-table">
-          <thead><tr><th>Effective date</th><th>Product / pack</th><th>Selling price</th><th>Status</th><th>Recorded (IST)</th></tr></thead>
-          <tbody>{history.data.map((entry) => <tr key={`${entry.product_variant_id}/${entry.effective_on}`}>
-            <td>{entry.effective_on}</td><td>{packs.get(entry.product_variant_id) ?? "Unavailable pack"}</td>
-            <td>₹{money(entry.price_paise / 100)}</td><td>{entry.effective_on > today ? "Scheduled" : "Published"}</td>
-            <td>{entry.created_at ? indiaDateTime(entry.created_at) : "—"}</td>
-          </tr>)}</tbody>
-        </table></div> : <p>No prices recorded for this selection.</p>}
-      <div className="catalog-admin-toolbar">
-        {page > 1 && <Link className="admin-secondary" href={href(page - 1)}>Previous</Link>}
-        {(history.count ?? 0) > page * 50 && <Link className="admin-secondary" href={href(page + 1)}>Next</Link>}
-      </div>
+    <section className="admin-card"><h2>{pack.name} • Selling price</h2><small>Actual published records only</small>
+      {rows.length?<><h2>₹{money(rows[0].price_paise/100)}</h2>
+      {rows.length>1&&<CollectionTrend days={[...rows].reverse().map(r=>({amount:r.price_paise,label:r.effective_on.slice(0,10)}))}/>}</>:<p>No prices recorded for this pack in this period.</p>}
     </section>
-    <section className="admin-card admin-data-status"><h2>Recent pricing activity</h2>
-      {audit.error ? <p role="alert">Pricing activity could not be loaded.</p> : audit.data.length ?
-        <ul>{audit.data.map((event) => <li key={event.id}>{event.action === "prices_published" ? "Published" : "Scheduled"} {event.new_value.entries?.length ?? 0} pack prices for {event.new_value.effective_on} · {indiaDateTime(event.created_at)} IST</li>)}</ul>
-        : <p>No pricing publications recorded yet.</p>}
-    </section>
+    {rows.length>0&&<section className="admin-card ops-block"><div className="catalog-admin-scroll"><table>
+      <thead><tr>{["Effective date","Selling price","Previous","Change","Recorded (IST)"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{rows.slice((page-1)*8,page*8).map((r,i)=>{
+        const previous=rows[(page-1)*8+i+1]?.price_paise;
+        return <tr key={r.effective_on}><td>{r.effective_on.slice(0,10)}</td><td>₹{money(r.price_paise/100)}</td>
+          <td>{previous?"₹"+money(previous/100):"—"}</td><td>{previous?((r.price_paise/previous-1)*100).toFixed(1)+"%":"—"}</td>
+          <td>{r.created_at?indiaDateTime(r.created_at):"—"}</td></tr>;
+      })}</tbody></table></div>
+      <nav className="admin-table-footer">{page>1&&<Link href={href(page-1)}>Previous</Link>}{rows.length>page*8&&<Link href={href(page+1)}>Next</Link>}</nav>
+    </section>}
   </>;
 }

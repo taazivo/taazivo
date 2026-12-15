@@ -2024,3 +2024,11 @@ button {
 .site-theme[data-radius]:not([data-radius="default"]) :is(.home-button, .shop-add, .shop-find button) {
   border-radius: var(--site-button-radius);
 }
+
+.taazivo-navigation-progress {
+  position:fixed;inset:0 auto auto 0;width:100%;height:3px;pointer-events:none;
+  z-index:9999;background:#16804e;transform-origin:left;
+  animation:taazivo-navigate 1.8s ease-out both;
+}
+@keyframes taazivo-navigate {from{transform:scaleX(.18)}to{transform:scaleX(.94)}}
+@media (prefers-reduced-motion:reduce) {.taazivo-navigation-progress{animation:none}}

@@ -7,9 +7,9 @@ import { AdminMetrics } from "../../OperationSummary";
 
 export const metadata = { title: "Products" };
 export default async function ProductsPage() {
-  const { auth, role } = await requireCatalog();
+  const { auth, role, modules } = await requireCatalog();
   const [catalog, overview, effectivePrices] = await Promise.all([
-    readAdminCatalog(auth), readCatalogOverview(auth, role),
+    readAdminCatalog(auth), readCatalogOverview(auth, role,modules),
     auth.from("taazivo_effective_prices").select("product_variant_id,price_paise"),
   ]);
   const prices = Object.fromEntries((effectivePrices.data ?? []).map(({ product_variant_id, price_paise }) => [product_variant_id, price_paise]));
@@ -18,10 +18,10 @@ export default async function ProductsPage() {
       <Link className="admin-primary" href="/admin/products/new"><Plus aria-hidden="true" /> Add product</Link></div>
     {catalog ? <>
       <AdminMetrics metrics={[
-        { label: "Active products", value: overview?.active_products },
-        { label: "Active categories", value: overview?.active_categories },
-        { label: "Active variants", value: overview?.active_variants },
-        { label: "Prices due", value: overview?.variants_due },
+        { label: "Active products", value: overview?.active_products, description:"Visible when priced" },
+        { label: "Active categories", value: overview?.active_categories,description:"Configured" },
+        { label: "Selling packs", value: overview?.active_variants,description:"Active variants" },
+        { label: "Prices due", value: overview?.variants_due,description:"Daily update needed",href:"/admin/pricing" },
       ]} />
       <div className="admin-data-status"><ProductsTable products={catalog.products} categories={catalog.categories} prices={prices} /></div>
     </> :

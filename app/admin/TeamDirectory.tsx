@@ -24,6 +24,7 @@ export function TeamDirectory({ team }: { team: TeamMember[] }) {
       { label: "Pending invitations", value: team.filter((member) => member.invitation_pending).length },
       { label: "Suspended accounts", value: team.filter((member) => statusOf(member) === "Suspended").length },
     ]} />
+    <nav className="ops-tabs"><Link href="/admin/team" aria-current="page">Team members</Link><Link href="#roles">Roles & permissions</Link><Link href="/admin/team/tasks">Team tasks</Link></nav>
     <section className="admin-card admin-table-panel" aria-label="Team member directory">
       <div className="catalog-admin-toolbar admin-table-toolbar">
         <label>Search employees<input type="search" placeholder="Name, email or employee ID" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
@@ -48,8 +49,8 @@ export function TeamDirectory({ team }: { team: TeamMember[] }) {
       {!list.length && <p className="admin-table-empty"><Users size={16} aria-hidden /> {team.length ? "No employees match these filters." : "Add a team member to start assigning access."}</p>}
     </section>
     <section className="admin-card admin-form">
-      <h2><ShieldCheck size={18} aria-hidden /> Roles &amp; permissions</h2>
-      <p>Open an employee to review their role and change or suspend their access.</p>
+      <h2 id="roles"><ShieldCheck size={18} aria-hidden /> Roles &amp; permissions</h2>
+      <p>Open an employee to edit their role, additional modules or access status.</p>
     </section>
   </>;
 }

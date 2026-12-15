@@ -1,5 +1,6 @@
 "use client";
 
+import { unchangedCartKeys } from "@/lib/prepaid";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/components/StoreProvider";
@@ -27,7 +28,7 @@ export function ConfirmPaymentForm({
       <p>
         {done
           ? "Thank you! Our team is verifying your UPI transfer in the bank account. Once verified, your order will be confirmed and appear in My Orders."
-          : "After completing the UPI payment in your app, click below (and optionally enter your 12-digit UTR/reference number) so we can verify and confirm your order faster."}
+          : "After completing the UPI payment in your app, enter your transaction reference below so we can verify and confirm your order faster."}
       </p>
       {!done && (
         <form
@@ -35,7 +36,7 @@ export function ConfirmPaymentForm({
           onSubmit={(e) => {
             e.preventDefault();
             setError("");
-            const keys = Object.keys(cart);
+
             start(async () => {
               try {
                 const res = await markCheckoutPaid(sessionId, utr);
@@ -43,7 +44,12 @@ export function ConfirmPaymentForm({
                   setError(res.error);
                   return;
                 }
-                if (keys.length) removeCartItems(keys);
+                try {
+                  const key = "checkout:"+sessionId;
+                  const keys = unchangedCartKeys(cart,sessionStorage.getItem(key));
+                  if(keys.length) removeCartItems(keys);
+                  sessionStorage.removeItem(key);
+                } catch { /* A storage restriction must not turn a submitted payment into a retry. */ }
                 setDone(true);
                 router.refresh();
               } catch {
@@ -53,12 +59,12 @@ export function ConfirmPaymentForm({
           }}
         >
           <label>
-            UPI Reference / UTR (optional)
+            UPI Reference / UTR
             <input
               name="utr"
               value={utr}
               onChange={(e) => setUtr(e.target.value)}
-              maxLength={100}
+              required pattern="[A-Za-z0-9\-]{8,100}" maxLength={100}
               placeholder="e.g. 435012345678"
               disabled={pending}
             />

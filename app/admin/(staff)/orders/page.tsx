@@ -1,3 +1,4 @@
+import { AdminMetrics } from "../../OperationSummary";
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Download, Package, PackageCheck, Truck } from "lucide-react";
 import { isoDay, listStaffOrders, readAgents, readZones, requireOrders, type OrderFilters } from "@/lib/orderData";
@@ -9,13 +10,13 @@ import { OrderFilterBar } from "./OrderFilterBar";
 export const metadata = { title: "Orders" };
 
 const statusTabs = [
-  ["", "All"],
-  ["new", "New"],
+  ["", "All orders"],
+  ["new", "On hold"],
   ["confirmed", "Confirmed"],
   ["ready_for_packing", "Packing"],
   ["ready_for_dispatch", "Dispatch"],
   ["out_for_delivery", "Out for Delivery"],
-  ["delivered", "Delivered"],
+  ["delivered", "Completed"],
   ["cancelled", "Cancelled"],
 ] as const;
 
@@ -45,10 +46,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
   const kpiData = (kpiResult.data ?? {}) as { new_orders?: number; confirmed?: number; ready_to_pack?: number; out_for_delivery?: number };
   const kpis = [
-    { label: "New Orders", value: kpiData.new_orders ?? 0, Icon: Package, sub: summaryDay },
-    { label: "Confirmed", value: kpiData.confirmed ?? 0, Icon: CheckCircle2, sub: summaryDay },
-    { label: "Ready to Pack", value: kpiData.ready_to_pack ?? 0, Icon: PackageCheck, sub: summaryDay },
-    { label: "Out for Delivery", value: kpiData.out_for_delivery ?? 0, Icon: Truck, sub: summaryDay },
+    { label: "Awaiting verification", value: kpiData.new_orders ?? null, Icon: Package, sub: summaryDay },
+    { label: "Confirmed", value: kpiData.confirmed ?? null, Icon: CheckCircle2, sub: summaryDay },
+    { label: "Ready to Pack", value: kpiData.ready_to_pack ?? null, Icon: PackageCheck, sub: summaryDay },
+    { label: "Out for Delivery", value: kpiData.out_for_delivery ?? null, Icon: Truck, sub: summaryDay },
   ];
 
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
@@ -71,43 +72,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         </Link>
       </div>
 
-      <section className="order-kpi-grid" aria-label="Order metrics">
-        {kpis.map(({ label, value, Icon, sub }) => (
-          <article className="admin-card order-kpi-card" key={label}>
-            <span className="admin-metric-icon" aria-hidden="true">
-              <Icon />
-            </span>
-            <div>
-              <p>{label}</p>
-              <strong>{value}</strong>
-              <small>{sub}</small>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      <nav className="order-segmented-tabs" aria-label="Order status">
+      <AdminMetrics metrics={kpis.map(({sub,...metric},i)=>({...metric,description:sub,href:i===0?undefined:
+        url({delivery:summaryDay,status:["","confirmed","ready_for_packing","out_for_delivery"][i],page:undefined})}))}/>
+      <nav className="ops-tabs" aria-label="Order status">
         {statusTabs.map(([key, label]) => (
           <Link key={key} href={url({ status: key, page: undefined })} aria-current={(filters.status ?? "") === key ? "page" : undefined}>
             {label}
           </Link>
         ))}
-        <Link href="/admin/abandoned-checkouts">Abandoned checkouts</Link>
+
       </nav>
 
-      <OrderFilterBar
-        key={JSON.stringify([filters.status ?? "", filters.batch ?? "", filters.q ?? "", filters.delivery ?? "", filters.zone ?? "", filters.payment ?? "", filters.agent ?? ""])}
-        status={filters.status ?? ""}
-        batch={filters.batch ?? ""}
-        q={filters.q ?? ""}
-        delivery={filters.delivery ?? ""}
-        zone={filters.zone ?? ""}
-        payment={filters.payment ?? ""}
-        agent={filters.agent ?? ""}
-        zones={zones.data ?? []}
-        agents={agents.data}
-      />
-
+      <OrderFilterBar filters={filters} zones={zones.data??[]} agents={agents.data}/>
       {orderPage.error || zones.error || agents.error ? (
         <p role="alert" className="admin-error">
           Orders could not be loaded.

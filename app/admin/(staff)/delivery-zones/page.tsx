@@ -1,32 +1,41 @@
-import Link from "next/link";
-import { readZones,requireOrders } from "@/lib/orderData";
+import { AreaList } from "./AreaList";
+import { readZones, requireOrders } from "@/lib/orderData";
+import { canManageSettings } from "@/lib/adminPermissions";
 import { DeliveryCoverage } from "../../DeliveryCoverage";
-import { AdminMetrics } from "../../OperationSummary";
-import { money } from "@/lib/storefrontCatalog";
-
-export const metadata={title:"Delivery zones"};
-export default async function DeliveryZonesPage() {
-  const {auth}=await requireOrders();
-  const zones=await readZones(auth,true);
-  return <>
-    <div className="admin-page-heading"><div><h1>Service area manager</h1><p>Configure PIN and locality rules, fees, capacity and delivery slots.</p></div>
-      <Link className="admin-primary" href="/admin/delivery-zones/new">Add zone</Link></div>
-    {!zones.error && <AdminMetrics metrics={[
-      { label: "Delivery zones", value: zones.data.length },
-      { label: "Active zones", value: zones.data.filter((zone) => zone.is_active && zone.rules?.some(r=>r.enabled)).length },
-      { label: "Active PIN codes", value: new Set(zones.data.filter((zone) => zone.is_active)
-        .flatMap((zone) => (zone.rules ?? []).filter(r=>r.enabled).map((rule) => rule.pin))).size },
-    ]} />}
-    <DeliveryCoverage />
-    {zones.error?<p role="alert">Zones could not be loaded.</p>:<section className="admin-card catalog-admin-scroll">
-      <table className="catalog-admin-table"><thead><tr><th>Zone</th><th>PIN and locality coverage</th><th>Delivery fee</th><th>Capacity / day</th><th>Status</th></tr></thead>
-        <tbody>{zones.data.map((zone)=><tr key={zone.id}>
-          <td><Link className="admin-text-link" href={`/admin/delivery-zones/${zone.id}`}>{zone.name} · Edit</Link><small>{zone.city}, {zone.state}</small></td>
-          <td>{zone.rules?.length ? <ul className="admin-coverage-rules">{zone.rules.map(({ pin, locality, enabled }) =>
-            <li key={`${pin}:${locality}`}><b>{pin}</b> · {locality || "Select localities"}{!enabled && " · Off"}</li>)}</ul> : "—"}</td><td>₹{money(zone.fee_paise/100)}</td>
-          <td>{zone.capacity??"Unlimited"}</td><td>{zone.is_active && zone.rules?.some(r=>r.enabled)?"Active":"Inactive"}</td>
-        </tr>)}</tbody>
-      </table>{!zones.data.length&&<p>No delivery zones configured.</p>}
-    </section>}
-  </>;
+export const metadata = { title: "Delivery areas" };
+export default async function DeliveryAreas({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; zone?: string; status?: string }>;
+}) {
+  const { auth, role } = await requireOrders();
+  const filters = await searchParams;
+  const owner = canManageSettings(role);
+  const [zones, demand] = await Promise.all([
+    readZones(auth, true),
+    owner
+      ? auth
+          .from("taazivo_support_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("kind", "customer")
+          .like("body", "Join the delivery waitlist (PIN %")
+      : null,
+  ]);
+  if (zones.error)
+    return <p role="alert">Delivery areas could not be loaded.</p>;
+  return (
+    <>
+      <AreaList
+        initial={zones.data}
+        defaults={filters}
+        key={JSON.stringify(filters)}
+        owner={owner}
+        requests={demand?.count}
+      />
+      <details className="ops-block">
+        <summary>Test an address</summary>
+        <DeliveryCoverage />
+      </details>
+    </>
+  );
 }

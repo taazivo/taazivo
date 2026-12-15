@@ -18,13 +18,13 @@ export const customerAccess = cache(async () => {
 
 export async function requireOrders() {
   const admin = await requireAdmin();
-  if (!canManageOrders(admin.role)) notFound();
+  if (!canManageOrders(admin.role,admin.modules)) notFound();
   return admin;
 }
 
 export async function orderActionAccess() {
   const admin = await findAdminAccess(await storefrontAuth());
-  return admin.state === "staff" && canManageOrders(admin.role) ? admin.auth : null;
+  return admin.state === "staff" && canManageOrders(admin.role,admin.modules) ? admin.auth : null;
 }
 
 export function readAddresses(auth: OrderAuth, customerId: string) {

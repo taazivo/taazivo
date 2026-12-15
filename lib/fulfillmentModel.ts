@@ -32,7 +32,6 @@ export type DeliveryStop = {
 export const deliveryEvents = {
   ready_for_dispatch:"Release for dispatch",out_for_delivery:"Start delivery",delivered:"Delivered",
   failed:"Delivery failed",customer_unavailable:"Customer unavailable",rescheduled:"Reschedule",
-  cod_collected:"Record COD",
 } as const;
 export type DeliveryEvent = keyof typeof deliveryEvents;
 export const stockReasons: Record<string,string> = {

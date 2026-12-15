@@ -12,9 +12,9 @@ import { isStorefrontAsset } from "@/lib/storefrontMedia";
 import { parsePaise } from "@/lib/catalogCsv";
 import { isCmsId } from "@/lib/cmsModel";
 
-async function staff(allowed: (role: AdminRole) => boolean) {
+async function staff(allowed: (role: AdminRole,modules:string[]) => boolean) {
   const user = await readAdminAccess();
-  return user.state === "staff" && allowed(user.role) ? user.auth : null;
+  return user.state === "staff" && allowed(user.role,user.modules) ? user.auth : null;
 }
 function failure(error: { code?: string; message: string }, fallback: string): ActionState {
   if (error.code === "22023" || error.code === "42501") return { error: error.message };
@@ -103,7 +103,8 @@ export async function addAdminReview(_: ActionState, form: FormData): Promise<Ac
       (authorPhoto && !/^(\/|https:\/\/)/.test(authorPhoto))) {
     return { error: "Check rating (1-5), review text (5-1,400 chars), name, city and optional photo URL." };
   }
-  const { error } = await auth.rpc("taazivo_add_admin_review", {
+  const { error } = await auth.rpc("taazivo_save_testimonial", {
+    p_source:field(form,"source"),p_consent:form.has("consent"),
     p_product: product || null,
     p_rating: rating,
     p_body: body,

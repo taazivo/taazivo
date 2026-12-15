@@ -1,4 +1,5 @@
 "use server";
+import {readAdminAccess} from "@/lib/adminData";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -66,7 +67,6 @@ export async function updateOrders(_:State,form:FormData):Promise<State> {
   if(zone)change.zone_id=zone;
   if(form.has("sequence"))change.delivery_sequence=sequence?Number(sequence):null;
   if(form.has("notes"))change.internal_notes=notes;
-  if(form.get("collected")==="on")change.payment_status="collected";
   if(!Object.keys(change).length)return {error:"Choose a change to apply."};
   const result=await auth.rpc("taazivo_change_orders",{p_orders:ids,p_change:change});
   if(result.error)return {error:rpcError(result.error)};
@@ -112,4 +112,43 @@ export async function postalAreas(pin:string){
  if(!auth)return null;
  const {data,error}=await auth.from("taazivo_postal_areas").select("office,district,state").eq("pin",pin).order("office");
  return error ? null : data as {office:string;district:string;state:string}[];
+}
+
+export async function deferRequests(ids:string[],defer:boolean,_:import("@/lib/phase6").ActionState):Promise<import("@/lib/phase6").ActionState>{
+
+  const viewer=await readAdminAccess();
+  if(viewer.state!=="staff"||viewer.role!=="super_admin")return {error:"Owner required."};
+  const {error}=await viewer.auth.rpc("taazivo_defer_requests",{p_tickets:ids,p_defer:defer});
+  if(error)return {error:"Could not save the decision. Check the selected date range."};
+  revalidatePath("/admin/area-demand");
+  return {message:defer?"Deferred.":"Reopened."};
+}
+
+export async function addCustomerNote(customer:string,_:import("@/lib/phase6").ActionState,form:FormData):Promise<import("@/lib/phase6").ActionState>{
+  const auth=await orderActionAccess();
+  const request=get(form,"request"),body=get(form,"body");
+  if(!auth||!isCmsId(customer)||!isCmsId(request)||!body||body.length>1200)return {error:"Check customer and note."};
+  const {error}=await auth.rpc("taazivo_add_customer_note",{p_customer:customer,p_request:request,p_body:body});
+  if(error)return {error:"Could not save this note."};
+  revalidatePath("/admin/customers/"+customer);
+  return {message:"Internal note saved."};
+}
+
+export async function dispatchSelection(_:State,form:FormData):Promise<State> {
+  const auth=await orderActionAccess();
+  if(!auth)return {error:"Order management access required."};
+  const day=isoDay(get(form,"day"));
+  const agent=get(form,"agent_id");
+  const release=get(form,"release")==="yes";
+  const rows=form.getAll("stops").map(value=>{
+    const [id,status,assigned]=String(value).split("|");
+    return {id,status,agent_id:assigned||null};
+  });
+  if(!day||(!agent&&!release)||(agent&&!isCmsId(agent)))return {error:"Choose a delivery agent or release the selected orders."};
+  if(!rows.length||rows.length>100||rows.some(row=>!isCmsId(row.id)||!["packed","ready_for_dispatch"].includes(row.status)||
+    (row.agent_id&&!isCmsId(row.agent_id))))return {error:"Select between 1 and 100 packed orders."};
+  const {data,error}=await auth.rpc("taazivo_dispatch_selection",{p_day:day,p_rows:rows,p_agent:agent||null,p_release:release});
+  if(error)return {error:rpcError(error)};
+  refreshOrders();
+  return {success:`Updated ${data} ${data===1?"order":"orders"}.`};
 }
