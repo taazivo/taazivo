@@ -5,7 +5,7 @@ import { StoreLoader } from "@/components/StoreLoader";
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { useMemo } from "react";
-import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock3, House, Leaf, Truck, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
 import { gramsInUnit, money, selectedPack } from "@/lib/storefrontCatalog";
@@ -32,18 +32,19 @@ export default function CartPage() {
 
   return (
     <main className="cart-page">
-        {loading && cartCount > 0 && <StoreLoader label="Loading your cart" />}
+      {loading && cartCount > 0 && <StoreLoader label="Loading your cart" />}
       <section className="cart-content container">
         <div className="cart-title">
           <Link className="cart-back" href="/shop">
-            Continue shopping <ArrowLeft size={17} />
+            <House size={18} /><ArrowLeft size={19} /> Continue Shopping
           </Link>
-          <span className="eyebrow" style={{ marginTop: "14px" }}>
-            <ShoppingBag size={17} /> YOUR BASKET
-          </span>
           <h1>
-            Your Cart <small>{cartCount} {cartCount === 1 ? "item" : "items"}</small>
+            Your Cart <small>{cartCount} {cartCount === 1 ? "Item" : "Items"}</small>
           </h1>
+          {cartCount > 0 && <p>Review your items and proceed to checkout.</p>}
+          <div className="cart-art" aria-hidden="true">
+            <img src="/images/taazivo/account/produce-basket.webp" alt="" />
+          </div>
         </div>
         {!loading && !error && missing.length > 0 && <div className="cart-empty" role="status">
           <p>{missing.length} {missing.length === 1 ? "pack is" : "packs are"} no longer available.</p>
@@ -69,7 +70,7 @@ export default function CartPage() {
                     src={line.product.image}
                     alt={line.product.name}
                     onError={(e) => {
-                      if (line.product.fallbackImage) {
+                      if (line.product.fallbackImage && e.currentTarget.getAttribute("src") !== line.product.fallbackImage) {
                         e.currentTarget.src = line.product.fallbackImage;
                       }
                     }}
@@ -120,13 +121,18 @@ export default function CartPage() {
                 <b>Shown at checkout</b>
               </div>
               <hr />
-              <div className="summary-total">
+              <div className="summary-total" aria-live="polite">
                 <b>Total</b>
                 <strong>₹{money(subtotal)}</strong>
               </div>
               <p>Delivery date is confirmed after you enter your PIN code.</p>
-              <Link className="btn primary" href="/checkout">Continue to checkout <ArrowLeft size={17} /></Link>
+              <Link className="btn primary" href="/checkout">Continue to checkout <ArrowRight size={21} /></Link>
             </aside>
+            <ul className="cart-benefits" aria-label="Shopping benefits">
+              <li><Clock3 /><span><b>Order by 10 PM</b><span> for next-day delivery</span></span></li>
+              <li><Truck /><span><b>Farm-fresh</b> <span className="cart-farm-desktop">fruits &amp; vegetables</span><span className="cart-farm-mobile">produce</span></span></li>
+              <li><Leaf /><span><b>Market-linked</b> pricing</span></li>
+            </ul>
           </div>
         )}
       </section>
