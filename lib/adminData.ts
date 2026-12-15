@@ -11,7 +11,7 @@ type AdminAccess =
   | { state: "staff"; role: AdminRole; email: string; auth: AuthClient }
   | { state: "signed-out" | "forbidden" | "unavailable" };
 
-export type BusinessSettings = { order_cutoff: string; timezone: string; version: number; updated_at: string | null };
+export type BusinessSettings = { order_cutoff: string; review_minutes: number; timezone: string; version: number; updated_at: string | null };
 export type CatalogOverview = {
   active_products: number;
   active_categories: number;
@@ -51,7 +51,7 @@ export async function requireAdmin() {
 
 export const readBusinessSettings = cache(async (auth: AuthClient) => {
   const { data, error } = await auth.from("taazivo_business_settings")
-    .select("order_cutoff,timezone,version,updated_at").eq("singleton", true).single<BusinessSettings>();
+    .select("order_cutoff,review_minutes,timezone,version,updated_at").eq("singleton", true).single<BusinessSettings>();
   return error ? null : data;
 });
 

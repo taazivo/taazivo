@@ -27,8 +27,8 @@ export default async function BusinessSettingsPage() {
     <div className="admin-overview-grid">
       <section className="admin-card">
         <h2><Clock3 aria-hidden="true" /> Daily order cutoff</h2>
-        <p>The overview uses this cutoff. Checkout scheduling will use it when delivery batches are connected.</p>
-        {settings ? <CutoffForm cutoff={settings.order_cutoff} version={settings.version} /> : <p role="alert">Settings are unavailable.</p>}
+        <p>Orders placed before cutoff use the next eligible delivery day.</p>
+        {settings ? <CutoffForm cutoff={settings.order_cutoff} version={settings.version} minutes={settings.review_minutes} /> : <p role="alert">Settings are unavailable.</p>}
       </section>
       <section className="admin-card">
         <h2><History aria-hidden="true" /> Recent changes</h2>

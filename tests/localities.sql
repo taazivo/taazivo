@@ -27,8 +27,8 @@ begin
  assert (public.taazivo_check_delivery('302026',area::text)->>'available')::boolean;
  perform public.taazivo_save_zone(other_zone,jsonb_set(jsonb_set(config,'{rules,0,locality}','"Test Society"'),'{rules,0,enabled}','false'));
  assert jsonb_array_length(public.taazivo_check_delivery('302026')->'areas')=1;
- assert public.taazivo_first_delivery_day('2026-12-12T21:44:59+05:30','22:00')=date '2026-12-13';
- assert public.taazivo_first_delivery_day('2026-12-12T21:45:00+05:30','22:00')=date '2026-12-14';
+ assert public.taazivo_first_delivery_day('2026-12-12T21:59:59+05:30','22:00')=date '2026-12-13';
+ assert public.taazivo_first_delivery_day('2026-12-12T22:00:00+05:30','22:00')=date '2026-12-14';
  insert into public.categories(name,slug,is_active) values('test','test-cat',true) returning id into cat;
  insert into public.products(category_id,name,slug,is_active) values(cat,'test','test-product',true) returning id into prod;
  insert into public.product_variants(product_id,label,unit,quantity,is_active,stock) values(prod,'1kg','kg',1,true,10) returning id into pack;

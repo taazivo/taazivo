@@ -32,7 +32,7 @@ export function AdminSignOut() {
   </form>;
 }
 
-export function CutoffForm({ cutoff, version }: { cutoff: string; version: number }) {
+export function CutoffForm({ cutoff, minutes, version }: { cutoff: string; minutes: number; version: number }) {
   const [state, action, pending] = useActionState(saveOrderCutoff, {});
   const form = useRef<HTMLFormElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
@@ -46,14 +46,15 @@ export function CutoffForm({ cutoff, version }: { cutoff: string; version: numbe
     }}>
       <input type="hidden" name="version" value={version} />
       <label>Order cutoff<input key={version} name="cutoff" type="time" step="60" required defaultValue={cutoff.slice(0, 5)} /></label>
-      <p>Indian Standard Time (Asia/Kolkata).</p>
-      <button className="admin-primary" disabled={pending}>{pending ? "Saving…" : "Save cutoff"}</button>
+      <label>Payment review grace window (minutes)<input key={version} name="review_minutes" type="number" min={0} max={1440} required defaultValue={minutes} /></label>
+      <p>The cutoff uses Indian Standard Time. Only payments submitted before cutoff qualify for extra review time.</p>
+      <button className="admin-primary" disabled={pending}>{pending ? "Saving…" : "Save business settings"}</button>
       {state.error && <p className="admin-error" role="alert">{state.error}</p>}
       {state.success && <p className="admin-success" role="status">{state.success}</p>}
     </form>
     <dialog ref={confirmation} className="admin-search-dialog admin-confirmation" aria-labelledby="confirm-cutoff-title">
-      <h2 id="confirm-cutoff-title">Save the new cutoff?</h2>
-      <p>The dashboard will use the new time when it calculates the next order cutoff.</p>
+      <h2 id="confirm-cutoff-title">Save the delivery schedule?</h2>
+      <p>Changes apply to checkout scheduling and batch closure.</p>
       <div className="admin-confirmation-actions">
         <button type="button" className="admin-secondary" autoFocus onClick={() => confirmation.current?.close()}>Cancel</button>
         <button type="button" className="admin-primary" onClick={() => {

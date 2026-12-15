@@ -1,3 +1,4 @@
+import { ShoppingBasket, CalendarDays, Truck, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ScheduledOperations } from "@/lib/adminOperations";
@@ -5,14 +6,20 @@ import type { DeliveryZone } from "@/lib/orderModel";
 import { money } from "@/lib/storefrontCatalog";
 
 export function AdminMetrics({ metrics }: {
-  metrics: { label: string; value: ReactNode; description?: string }[];
+  metrics: { label: string; value: ReactNode; description?: string; href?: string; Icon?: LucideIcon }[];
 }) {
   return <section className="admin-metrics" aria-label="Key metrics">
-    {metrics.map(({ label, value, description }) => <article className="admin-card admin-metric" key={label}>
-      <p>{label}</p>
-      <strong>{value ?? <span aria-label="Unavailable">—</span>}</strong>
-      {description && <small>{description}</small>}
-    </article>)}
+    {metrics.map(({ label, value, description, href, Icon }, index) => {
+      const Symbol = Icon ?? [ShoppingBasket, CalendarDays, Truck, Wallet][index % 4];
+      const body = <>
+        <span className="ops-icon"><Symbol aria-hidden="true" /></span>
+        <p>{label}</p>
+        <strong>{value ?? <span aria-label="Unavailable">—</span>}</strong>
+        {description && <small>{description}</small>}
+      </>;
+      return href ? <Link key={label} href={href} className="admin-card admin-metric">{body}</Link>
+        : <article key={label} className="admin-card admin-metric">{body}</article>;
+    })}
   </section>;
 }
 

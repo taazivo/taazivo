@@ -1,0 +1,15 @@
+# Dashboard V2 verification log
+
+Baseline e3fb6be is saved in checkpoint/pre-dashboard-v2-e3fb6be. Local work is on dashboard-v2-implementation. No hosted migrations or deployments were run.
+
+## Foundation
+
+The 29 pre-existing migrations contain definitions for all 76 literal application RPC calls. This does not prove their signatures, grants or presence on the hosted instance. The earlier audits flagged missing migrations, merchant and email configuration, placeholder policy and contact details, payment races, mobile tables and empty workspaces. Check live configuration separately with the owner before release.
+
+A disposable PGlite instance ran the migration chain in filename order except the pg_cron installer. The harness supplies minimal auth.users, auth.uid(), storage objects with RLS and buckets. Core PostgreSQL supplies UUID generation. The pgcrypto extension installation is omitted. SQL fixtures use synthetic identities and roll back. These tests do not contact Supabase Auth, mail, Storage, a bank or a real customer.
+
+Initial failures included a 9:45 pm boundary, private review permissions breaking storage reads, outdated tests for whole-PIN eligibility and unpaid orders, and the prepaid guard rejecting delivery after a shortage discount. The new migration corrects these and separates the review window from the checkout cutoff. Review grace starts at zero until configured by the owner. Existing unverified legacy orders require manual reconciliation. The new tests exercise 9:59:59 and 10:00 pm IST, stale settings, customer denial, capacity, price snapshots, duplicate receipts, payment and stock checks, shortage approval, assigned delivery and retry. All 13 SQL files and three Node tests passed. TypeScript passed.
+
+Chrome uses the real Next.js routes, local fonts and isolated SQL data via a test-only HTTP adapter with simulated Auth. The adapter covers a subset of PostgREST. Screenshots document presentation only. API and RLS acceptance requires a separate Supabase test project or local stack. The shared shell was compared at 1440 × 908 and 390 × 844. A low-contrast cutoff card and narrow mobile header were corrected. The CMS navigation and storefront remain separate.
+
+Production readiness is withheld. Reconcile migration history, backup and recovery, pg_cron, email, bank and environment settings, policies and real support details before considering release. No verified isolated Vercel preview environment is linked locally.

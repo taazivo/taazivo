@@ -23,16 +23,21 @@ insert into public.product_prices(product_variant_id,price_paise,effective_on) v
  ('50500000-0000-4000-8000-000000000013',3900,(now() at time zone 'Asia/Kolkata')::date);
 
 set local role authenticated;
+select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
+select public.taazivo_save_zone(null,'{"name":"Test service","city":"Jaipur","state":"Rajasthan","slots":["Standard delivery"],"rules":[{"pin":"302026","locality":"Bhankrota"}],"fee_paise":0,"minimum_paise":0,"is_active":true}');
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
 do $$
 declare addr uuid; order_id uuid; quote jsonb;
  lines jsonb:='[{"variant_id":"50500000-0000-4000-8000-000000000012","quantity":2},{"variant_id":"50500000-0000-4000-8000-000000000013","quantity":1}]';
 begin
- addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}',false);
+ addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}'::jsonb||jsonb_build_object('locality_id',public.taazivo_check_delivery('302026')#>>'{areas,0,id}'),false);
  quote:=public.taazivo_checkout_quote(addr,lines);
- order_id:=public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ order_id:=public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
+ order_id:=public.taazivo_verify_checkout_session(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000');
+ perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
  begin
-  perform public.taazivo_start_prepaid(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
+  perform public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));
   raise exception 'Preorder capacity was exceeded';
  exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.fulfillment_order',order_id::text,true);
@@ -40,8 +45,6 @@ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
-select public.taazivo_verify_prepaid(id,(public.taazivo_prepaid_view(id)->>'id')::uuid,total_paise,'FULFILL-UTR-6000')
-from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid;
 reset role;
 update public.taazivo_delivery_batches set closed_at=now()
 where id=(select batch_id from public.taazivo_orders where id=current_setting('taazivo_test.fulfillment_order')::uuid);
