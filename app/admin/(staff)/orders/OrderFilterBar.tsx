@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Filter } from "lucide-react";
@@ -28,6 +28,7 @@ export function OrderFilterBar({
   agents: DeliveryAgent[];
 }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [q, setQ] = useState(initialQ);
   const [delivery, setDelivery] = useState(initialDelivery);
   const [zone, setZone] = useState(initialZone);
@@ -49,7 +50,9 @@ export function OrderFilterBar({
     if (nextPayment) params.set("payment", nextPayment);
     if (nextAgent) params.set("agent", nextAgent);
     const qs = params.toString();
-    router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
+    startTransition(() => {
+      router.push(qs ? `/admin/orders?${qs}` : "/admin/orders");
+    });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -136,8 +139,8 @@ export function OrderFilterBar({
         </select>
       </label>
       <div className="order-filter-actions">
-        <button type="submit" className="admin-primary">
-          <Filter size={15} aria-hidden /> Filter
+        <button type="submit" className="admin-primary" disabled={pending}>
+          <Filter size={15} aria-hidden /> {pending ? "Filtering…" : "Filter"}
         </button>
         <Link href="/admin/orders" className="admin-secondary">
           Reset

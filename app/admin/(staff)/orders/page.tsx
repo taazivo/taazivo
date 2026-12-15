@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2, ChevronLeft, ChevronRight, Download, Package, PackageCheck, Truck } from "lucide-react";
 import { isoDay, listStaffOrders, readAgents, readZones, requireOrders, type OrderFilters } from "@/lib/orderData";
-import { readScheduledOperations } from "@/lib/adminOperations";
 import { businessDay } from "@/lib/catalogAdmin";
 import { OrderBulkForm } from "../../OrderForms";
 import { OrderTable } from "../../OrderTable";
@@ -25,11 +24,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const filters = await searchParams;
   const page = /^[1-9]\d{0,3}$/.test(filters.page ?? "") ? Number(filters.page) : 1;
   const summaryDay = isoDay(filters.delivery) ?? businessDay(new Date(Date.now() + 86_400_000));
-  const [orderPage, zones, agents, operations] = await Promise.all([
+  const [orderPage, zones, agents, kpiResult] = await Promise.all([
     listStaffOrders(auth, filters, { page }),
     readZones(auth),
     readAgents(auth),
-    readScheduledOperations(auth, summaryDay),
+    auth.rpc("taazivo_order_kpis", { p_day: summaryDay }),
   ]);
 
   const orders = orderPage.data ?? [];
@@ -44,11 +43,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ),
     );
 
+  const kpiData = (kpiResult.data ?? {}) as { new_orders?: number; confirmed?: number; ready_to_pack?: number; out_for_delivery?: number };
   const kpis = [
-    { label: "New Orders", value: operations?.awaitingConfirmation ?? 0, Icon: Package, sub: summaryDay },
-    { label: "Confirmed", value: operations?.confirmed ?? 0, Icon: CheckCircle2, sub: summaryDay },
-    { label: "Ready to Pack", value: operations?.readyToPack ?? 0, Icon: PackageCheck, sub: summaryDay },
-    { label: "Out for Delivery", value: operations?.dispatched ?? 0, Icon: Truck, sub: summaryDay },
+    { label: "New Orders", value: kpiData.new_orders ?? 0, Icon: Package, sub: summaryDay },
+    { label: "Confirmed", value: kpiData.confirmed ?? 0, Icon: CheckCircle2, sub: summaryDay },
+    { label: "Ready to Pack", value: kpiData.ready_to_pack ?? 0, Icon: PackageCheck, sub: summaryDay },
+    { label: "Out for Delivery", value: kpiData.out_for_delivery ?? 0, Icon: Truck, sub: summaryDay },
   ];
 
   const pageNumbers = Array.from({ length: totalPages }, (_, i) => i + 1).filter(
