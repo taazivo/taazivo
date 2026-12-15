@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, Filter, Package, PackageCheck, Truck } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Download, Package, PackageCheck, Truck } from "lucide-react";
 import { isoDay, listStaffOrders, readAgents, readZones, requireOrders, type OrderFilters } from "@/lib/orderData";
 import { readScheduledOperations } from "@/lib/adminOperations";
 import { businessDay } from "@/lib/catalogAdmin";
 import { OrderBulkForm } from "../../OrderForms";
 import { OrderTable } from "../../OrderTable";
+import { OrderFilterBar } from "./OrderFilterBar";
 
 export const metadata = { title: "Orders" };
 
@@ -94,57 +95,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <Link href="/admin/abandoned-checkouts">Abandoned checkouts</Link>
       </nav>
 
-      <form className="admin-card order-filter-bar order-no-print">
-        <input type="hidden" name="status" value={filters.status ?? ""} />
-        {filters.batch && <input type="hidden" name="batch" value={filters.batch} />}
-        <label className="order-filter-search">
-          Search order / customer / phone
-          <input name="q" type="search" defaultValue={filters.q ?? ""} placeholder="Enter order ID, customer name or phone" />
-        </label>
-        <label>
-          Delivery date
-          <input name="delivery" type="date" defaultValue={filters.delivery ?? ""} />
-        </label>
-        <label>
-          Area
-          <select name="zone" defaultValue={filters.zone ?? ""}>
-            <option value="">All zones</option>
-            {zones.data?.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Payment status
-          <select name="payment" defaultValue={filters.payment ?? ""}>
-            <option value="">All</option>
-            <option value="pending">Pending</option>
-            <option value="collected">Paid</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-        </label>
-        <label>
-          Agent
-          <select name="agent" defaultValue={filters.agent ?? ""}>
-            <option value="">All agents</option>
-            {agents.data.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="order-filter-actions">
-          <button className="admin-primary">
-            <Filter size={15} aria-hidden /> Filter
-          </button>
-          <Link href="/admin/orders" className="admin-secondary">
-            Reset
-          </Link>
-        </div>
-      </form>
+      <OrderFilterBar
+        key={JSON.stringify([filters.status ?? "", filters.batch ?? "", filters.q ?? "", filters.delivery ?? "", filters.zone ?? "", filters.payment ?? "", filters.agent ?? ""])}
+        status={filters.status ?? ""}
+        batch={filters.batch ?? ""}
+        q={filters.q ?? ""}
+        delivery={filters.delivery ?? ""}
+        zone={filters.zone ?? ""}
+        payment={filters.payment ?? ""}
+        agent={filters.agent ?? ""}
+        zones={zones.data ?? []}
+        agents={agents.data}
+      />
 
       {orderPage.error || zones.error || agents.error ? (
         <p role="alert" className="admin-error">

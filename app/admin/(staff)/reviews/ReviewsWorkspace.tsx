@@ -149,7 +149,7 @@ export function ReviewsWorkspace({
         </button>
       </div>
 
-      <form className="admin-card catalog-admin-toolbar" style={{ marginBottom: "14px" }}>
+      <form className="admin-card catalog-admin-toolbar" style={{ marginBottom: "14px" }} method="get" action="/admin/reviews" key={`${initialStatus}:${initialSearch}`}>
         <label style={{ flex: "1 1 240px" }}>
           <span className="admin-visually-hidden">Search reviews</span>
           <input name="q" type="search" defaultValue={initialSearch} placeholder="Search by name or keyword…" maxLength={80} />

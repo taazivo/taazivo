@@ -69,7 +69,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         </details>)}
       </>}
     </section>
-    <form className="admin-card phase-filter"><label>From<input type="date" name="from" defaultValue={from} required /></label>
+    <form className="admin-card phase-filter" method="get" action="/admin/payments" key={`${from}:${to}:${order}`}><label>From<input type="date" name="from" defaultValue={from} required /></label>
       <label>To<input type="date" name="to" defaultValue={to} required /></label>
       <label>Order reference<input name="order" defaultValue={order} placeholder="TZ-…" maxLength={40} /></label>
       <button>Apply filters</button>

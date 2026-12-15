@@ -62,7 +62,7 @@ export default async function CustomersPage({ searchParams }: {
       { label: "Repeat buyers", value: results.filter(({ orders }) => orders > 1).length },
       { label: "Latest delivery areas", value: new Set(results.map(({ latest }) => latest.zone_id)).size },
     ]} />
-    <form className="admin-card catalog-admin-toolbar admin-data-status">
+    <form className="admin-card catalog-admin-toolbar admin-data-status" method="get" action="/admin/customers" key={`${search}:${zone}`}>
       <label>Search customers<input name="q" type="search" defaultValue={search} maxLength={100} placeholder="Name, phone, locality or PIN" /></label>
       <label>Latest delivery area<select name="zone" defaultValue={zone}><option value="">All zones</option>
         {zones.data?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
