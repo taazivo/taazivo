@@ -55,19 +55,19 @@ export function DeliveryAreas({ operations, zones, day }: {
 export function CollectionTrend({ days, emptyText = "No payments collected in the last 7 days." }: { days: { label: string; amount: number }[]; emptyText?: string }) {
   if (!days.some(({ amount }) => amount > 0)) return <p>{emptyText}</p>;
   const max = Math.max(...days.map(({ amount }) => amount));
-  const x = (i: number) => 18 + i * 54;
+  const x = (i: number) => 18 + i * 324 / Math.max(days.length - 1, 1);
   const y = (amount: number) => 102 - amount / max * 91;
   const points = days.map(({ amount }, i) => `${x(i)},${y(amount)}`).join(" ");
   return <figure className="admin-collection-trend">
-    <svg viewBox="0 0 360 110" aria-hidden="true">
+    <svg preserveAspectRatio="none" viewBox="0 0 360 110" aria-hidden="true">
       {[24, 50, 76, 102].map((position) => <line key={position} x1="18" x2="342" y1={position} y2={position} />)}
       <polygon points={`18,102 ${points} 342,102`} />
       <polyline points={points} />
-      {days.map(({ amount, label }, i) => <circle key={label} cx={x(i)} cy={y(amount)} r="3.5"><title>{label} · ₹{money(amount / 100)}</title></circle>)}
+      {days.map(({ amount, label }, i) => <circle key={label} cx={x(i)} cy={y(amount)} r="3.5"><title>{label+" · ₹"+money(amount / 100)}</title></circle>)}
     </svg>
-    <figcaption>{days.map(({ label, amount }) => <span key={label}>
+    <figcaption>{days.filter((_,i)=>i===days.length-1||i%Math.ceil(days.length/6)===0).map(({ label, amount }) => <span key={label}>
       <span className="admin-visually-hidden">{label} ₹{money(amount / 100)}. </span>
-      <span aria-hidden="true">{label}</span>
+      <span aria-hidden="true">{label.length===10?label.slice(5):label}</span>
     </span>)}</figcaption>
   </figure>;
 }

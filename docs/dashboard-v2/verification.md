@@ -13,3 +13,11 @@ Initial failures included a 9:45 pm boundary, private review permissions breakin
 Chrome uses the real Next.js routes, local fonts and isolated SQL data via a test-only HTTP adapter with simulated Auth. The adapter covers a subset of PostgREST. Screenshots document presentation only. API and RLS acceptance requires a separate Supabase test project or local stack. The shared shell was compared at 1440 × 908 and 390 × 844. A low-contrast cutoff card and narrow mobile header were corrected. The CMS navigation and storefront remain separate.
 
 Production readiness is withheld. Reconcile migration history, backup and recovery, pg_cron, email, bank and environment settings, policies and real support details before considering release. No verified isolated Vercel preview environment is linked locally.
+
+## Core workspaces
+
+D2–17 have 1440 px full-page Chrome captures in screens/. The initial pass showed an oversized product gallery stretching the form, broken chart hydration, a blank SEO frame, and filters wrapping into three lines. Subsequent captures show the corrected gallery, direct preview with published pack price, chart and filters. The mobile overview was checked at 390 px. The data is synthetic and the price history capture shows an empty series. The design has illustrative data. The app must not generate historical records to fill the chart.
+
+The directory now includes customers without orders, and excludes staff-only identities. Customer CSV is restricted to the owner. The new membership RPC adds and removes additional categories in one transaction. Primary membership is protected. The directory and membership tests bring the SQL total to 14.
+
+Open differences include a search field plus explicit Apply in orders, the existing order progress control, an inactive product state instead of separate draft and archive states, a modal media picker, compact pack editing, an additional date toolbar, and a combined pack selector. The preview links to the live product instead of adding items to a staff cart. True file upload, production data parity, permission variants, all form interactions and full responsive acceptance are still open.

@@ -1,91 +1,42 @@
 import Link from "next/link";
+import { MapPin, UserRound, UsersRound, ShoppingBasket } from "lucide-react";
 import { AdminMetrics } from "../../OperationSummary";
-import { readZones, requireOrders } from "@/lib/orderData";
-import { indiaDateTime } from "@/lib/adminTime";
+import { requireOrders } from "@/lib/orderData";
+import { directory, maskPhone, pageOf, type DirectoryFilters } from "@/lib/customerDirectory";
 import { money } from "@/lib/storefrontCatalog";
-import type { AddressSnapshot } from "@/lib/orderModel";
-import { isCmsId } from "@/lib/cmsModel";
+import { canManageSettings } from "@/lib/adminPermissions";
 
-export const metadata = { title: "Customers" };
-
-type CustomerOrder = {
-  id: string;
-  customer_id: string;
-  zone_id: string;
-  address_snapshot: Pick<AddressSnapshot, "full_name" | "phone" | "locality" | "pin">;
-  total_paise: number;
-  created_at: string;
-  status: string;
-};
-
-export default async function CustomersPage({ searchParams }: {
-  searchParams: Promise<{ q?: string; zone?: string; page?: string }>;
-}) {
-  const { auth } = await requireOrders();
-  const params = await searchParams;
-  const search = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const zone = isCmsId(params.zone) ? params.zone : "";
-  const zones = await readZones(auth);
-  const customers = new Map<string, { latest: CustomerOrder; orders: number; spent: number }>();
-  const pageSize = 500;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await auth.from("taazivo_orders")
-      .select("id,customer_id,zone_id,address_snapshot,created_at,total_paise,status")
-      .not("customer_id", "is", null).neq("status", "cancelled")
-      .order("created_at", { ascending: false }).order("id")
-      .range(offset, offset + pageSize - 1).returns<CustomerOrder[]>();
-    if (error) return <p role="alert">Could not load customers from order history.</p>;
-    for (const order of data) {
-      const customer = customers.get(order.customer_id) ?? { latest: order, orders: 0, spent: 0 };
-      customer.orders++;
-      if (order.status === "delivered" || order.status === "replacement_requested") customer.spent += order.total_paise;
-      customers.set(order.customer_id, customer);
-    }
-    if (data.length < pageSize) break;
-  }
-  const zoneNames = new Map(zones.data?.map(({ id, name }) => [id, name]));
-  const normalized = search.toLowerCase();
-  const results = [...customers.values()].filter(({ latest }) =>
-    (!zone || latest.zone_id === zone) &&
-    (!normalized || [latest.address_snapshot.full_name, latest.address_snapshot.phone, latest.address_snapshot.locality, latest.address_snapshot.pin]
-      .some((value) => value?.toLowerCase().includes(normalized))));
-  const rowsPerPage = 35;
-  const pageCount = Math.max(1, Math.ceil(results.length / rowsPerPage));
-  const page = typeof params.page === "string" && /^[1-9][0-9]{0,5}$/.test(params.page) ? Math.min(Number(params.page), pageCount) : 1;
-  const visible = results.slice((page - 1) * rowsPerPage, page * rowsPerPage);
-  const pageHref = (number: number) => `?${new URLSearchParams({ q: search, zone, page: String(number) })}`;
-
+export const metadata = {title:"Customers"};
+export default async function CustomersPage({searchParams}:{searchParams:Promise<DirectoryFilters>}){
+  const {auth,role}=await requireOrders();
+  const filters=await searchParams;
+  const data=await directory(auth,filters);
+  if(!data)return <p role="alert">Customer directory unavailable. Please try again.</p>;
+  const page=pageOf(filters.page);
+  const query=new URLSearchParams(filters);
+  const href=(n:number)=>"?"+new URLSearchParams({...filters,page:String(n)});
   return <>
-    <div className="admin-page-heading"><div><h1>Customers</h1><p>Customer activity and delivery areas from order history.</p></div></div>
+    <div className="admin-page-heading"><div><h1>Customers</h1><p>Find customer accounts, repeat orders and delivery addresses.</p></div>
+      {canManageSettings(role)&&<a className="admin-primary" href={"/admin/customers/export?"+query}>Export customers</a>}</div>
     <AdminMetrics metrics={[
-      { label: "Customers with orders", value: results.length },
-      { label: "Repeat buyers", value: results.filter(({ orders }) => orders > 1).length },
-      { label: "Latest delivery areas", value: new Set(results.map(({ latest }) => latest.zone_id)).size },
-    ]} />
-    <form className="admin-card catalog-admin-toolbar admin-data-status" method="get" action="/admin/customers" key={`${search}:${zone}`}>
-      <label>Search customers<input name="q" type="search" defaultValue={search} maxLength={100} placeholder="Name, phone, locality or PIN" /></label>
-      <label>Latest delivery area<select name="zone" defaultValue={zone}><option value="">All zones</option>
-        {zones.data?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select></label>
-      <button className="admin-primary">Filter</button>
+      {label:"Registered customers",value:data.total,description:"All account records",Icon:UserRound,href:"/admin/customers"},
+      {label:"Customers with orders",value:data.buyers,description:"Placed an order",Icon:ShoppingBasket,href:"?group=orders"},
+      {label:"Repeat buyers",value:data.repeat,description:"2+ confirmed orders",Icon:UsersRound,href:"?group=repeat"},
+      {label:"Customer localities",value:data.areas.length,description:"Saved or last ordered",Icon:MapPin}
+    ]}/>
+    <form className="admin-card ops-filter" key={query.toString()}>
+      <input type="search" aria-label="Search customers" name="q" defaultValue={filters.q} maxLength={100} placeholder="Search name, phone or customer ID"/>
+      <select name="area" aria-label="Locality" defaultValue={filters.area}><option value="">All localities</option>{data.areas.map(area=><option key={area}>{area}</option>)}</select>
+      <select name="group" aria-label="Order history" defaultValue={filters.group}><option value="">All customers</option><option value="orders">With orders</option><option value="none">No orders</option><option value="repeat">Repeat buyers</option></select>
+      <button className="admin-secondary">Filters</button>
     </form>
-    <section className="admin-card catalog-admin-scroll admin-data-status">
-      <h2>Customer directory</h2>
-      {results.length ? <table className="catalog-admin-table">
-        <thead><tr><th>Customer</th><th>Locality</th><th>PIN code</th><th>Orders</th><th>Delivered value</th><th>Latest order</th></tr></thead>
-        <tbody>{visible.map(({ latest, orders, spent }) => <tr key={latest.customer_id}>
-          <td><Link className="admin-text-link" href={`/admin/customers/${latest.customer_id}`}>{latest.address_snapshot.full_name}</Link><small>{latest.address_snapshot.phone}</small></td>
-          <td>{latest.address_snapshot.locality || zoneNames.get(latest.zone_id) || "—"}</td>
-          <td>{latest.address_snapshot.pin}</td>
-          <td>{orders}</td><td>₹{money(spent / 100)}</td>
-          <td><Link className="admin-text-link" href={`/admin/orders/${latest.id}`}>{indiaDateTime(latest.created_at)} IST</Link></td>
-        </tr>)}</tbody>
-      </table> : <p>No customers match this selection.</p>}
-      {pageCount > 1 && <nav className="catalog-admin-toolbar admin-data-status" aria-label="Customer pages">
-        {page > 1 && <Link className="admin-secondary" href={pageHref(page - 1)}>Previous</Link>}
-        <span>Page {page} of {pageCount}</span>
-        {page < pageCount && <Link className="admin-secondary" href={pageHref(page + 1)}>Next</Link>}
-      </nav>}
+    <section className="admin-card ops-block"><h2>Customer directory</h2>
+      <div className="catalog-admin-scroll"><table><thead><tr>{["Customer","Contact","Locality / PIN","Orders","Last order","Delivered value",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{data.rows.map(c=><tr key={c.id}><td><Link href={"/admin/customers/"+c.id}>{c.name}</Link><small>{c.id.slice(0,8)}</small></td>
+        <td>{maskPhone(c.phone)}</td><td>{c.locality||"Not selected"} {c.pin}</td><td>{c.orders}</td>
+        <td>{c.last_order?new Date(c.last_order).toLocaleDateString("en-IN",{dateStyle:"medium",timeZone:"Asia/Kolkata"}):"No orders"}</td>
+        <td>₹{money(c.delivered/100)}</td><td><Link href={"/admin/customers/"+c.id}>View →</Link></td></tr>)}</tbody></table></div>
+      <nav className="admin-table-footer"><span>{data.count} customers</span>{page>1&&<Link href={href(page-1)}>Previous</Link>}{page*25<data.count&&<Link href={href(page+1)}>Next</Link>}</nav>
     </section>
   </>;
 }

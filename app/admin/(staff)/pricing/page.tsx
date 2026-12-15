@@ -1,4 +1,4 @@
-import Link from "next/link";
+
 import { businessDay, readDailyPricing, requireCatalog, type AdminPrice } from "@/lib/catalogAdmin";
 import { DailyPricing, type PricingRow } from "../../DailyPricing";
 
@@ -36,18 +36,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
     }
   }
   return <>
-    <div className="admin-page-heading"><div><h1>Daily Pricing</h1><p>Edit selling prices by pack. Scheduled prices take effect at midnight IST on the selected date.</p></div>
-      <Link className="admin-secondary" href="/admin/pricing/history">Price history</Link></div>
-    <nav className="order-admin-tabs" aria-label="Pricing views">
-      <Link href="/admin/pricing" aria-current={date === today ? "page" : undefined}>Today’s prices</Link>
-      <a href="#pricing-schedule" aria-current={date > today ? "page" : undefined}>Scheduled prices</a>
-      <Link href="/admin/pricing/history">History</Link>
-    </nav>
-    <form id="pricing-schedule" className="admin-card catalog-admin-toolbar" action="/admin/pricing">
-      <label>Effective date<input type="date" name="date" min={today} max={last} defaultValue={date} required /></label>
-      <button className="admin-secondary" type="submit">Open date</button>
-    </form>
-    {data ? <DailyPricing key={date} rows={rows} date={date} today={today} draft={data.draft} /> :
+    {data ? <DailyPricing key={date} rows={rows} date={date} today={today} last={last} draft={data.draft} /> :
       <p role="alert" className="admin-error">Pricing data could not be loaded.</p>}
   </>;
 }

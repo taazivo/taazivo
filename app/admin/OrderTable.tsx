@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MoreHorizontal } from "lucide-react";
+import { indiaDateTime } from "@/lib/adminTime";
 import { orderStatuses, type DeliveryAgent, type DeliveryZone, type Order } from "@/lib/orderModel";
 import { money } from "@/lib/storefrontCatalog";
 
@@ -40,13 +40,13 @@ export function OrderTable({
                 <span className="admin-visually-hidden">Select order</span>
               </th>
             )}
-            <th>Order ID</th>
+            <th>Order</th>
             <th>Customer</th>
-            <th>Area</th>
-            <th>Delivery slot</th>
-            <th>Status</th>
+            <th>Locality / PIN</th>
+            <th>Delivery</th>
+            <th>Order status</th>
             <th>Payment</th>
-            <th>Agent</th>
+
             <th>Total</th>
             <th className="order-no-print">Actions</th>
           </tr>
@@ -62,16 +62,16 @@ export function OrderTable({
               <td>
                 <Link className="admin-text-link" href={`/admin/orders/${order.id}`}>
                   {order.order_number}
-                </Link>
+                </Link><small>{indiaDateTime(order.created_at)}</small>
               </td>
               <td>
                 <strong>{order.address_snapshot.full_name}</strong>
-                <small>{order.address_snapshot.phone}</small>
+                <small>•••• {order.address_snapshot.phone.slice(-4)}</small>
               </td>
-              <td>{zoneNames.get(order.zone_id) ?? order.address_snapshot.locality}</td>
+              <td title={zoneNames.get(order.zone_id)}>{order.address_snapshot.locality}<small>{order.address_snapshot.pin}</small></td>
               <td>
-                {order.delivery_date}
-                <small>{order.delivery_slot}</small>
+                {order.delivery_date.slice(0,10)}
+                <small>{order.delivery_slot} · {agentNames.get(order.ops?.agent_id ?? "") ?? "Unassigned"}</small>
               </td>
               <td>
                 <span className="order-status-badge" data-status={order.status}>
@@ -83,13 +83,13 @@ export function OrderTable({
                   {paymentLabel[order.payment_status] ?? order.payment_status}
                 </span>
               </td>
-              <td>{agentNames.get(order.ops?.agent_id ?? "") ?? "Unassigned"}</td>
+
               <td>
                 <strong>₹{money(order.total_paise / 100)}</strong>
               </td>
               <td className="order-no-print">
-                <Link className="admin-icon-button" href={`/admin/orders/${order.id}`} aria-label={`Manage ${order.order_number}`}>
-                  <MoreHorizontal size={16} />
+                <Link className="ops-view" href={`/admin/orders/${order.id}`} aria-label={`Manage ${order.order_number}`}>
+                  View →
                 </Link>
               </td>
             </tr>

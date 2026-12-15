@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { downloadCatalogCsv } from "@/lib/catalogCsv";
 import { catalogImageBytes, catalogImageLimit, catalogImageTypes } from "@/lib/catalogImages";
 import { bundledPickerImages, MediaPicker } from "./MediaPicker";
-import { StorefrontPreview } from "./StorefrontPreview";
+
 import { useAdminUnsavedChanges } from "./useAdminUnsavedChanges";
 import { assignCategoryProducts, saveCategory, saveProducts } from "./catalogActions";
 import type { AdminCategory, AdminPack, AdminProduct } from "@/lib/catalogAdmin";
@@ -34,6 +34,7 @@ const categoryMediaFields = [["image_url", "Category image"], ["desktop_banner",
 export function CategoryForm({ category, categories, products }: { category?: AdminCategory; categories: AdminCategory[]; products: AdminProduct[] }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof saveCategory>>>({});
   const [pending, start] = useTransition();
+  const [tab,setTab]=useState(0);
   const [slug, setSlug] = useState(category?.slug ?? "");
   const [name, setName] = useState(category?.name ?? "");
   const slugEdited = useRef(Boolean(category));
@@ -71,12 +72,16 @@ export function CategoryForm({ category, categories, products }: { category?: Ad
   }
 
   return <>
-    <form className="admin-form catalog-admin-form" onSubmit={save} id="category-edit">
+    <div className="admin-page-heading"><div><h1>{category?"Edit category — "+category.name:"Add category"}</h1><p>Manage category content, products and media.</p></div>
+      <button form={tab===1?"category-assignment":"category-edit"} className="admin-primary" disabled={pending}>{tab===1?"Save assignments":"Save category"}</button></div>
+    <div className="ops-tabs">{["Details & media","Assigned products","SEO & preview"].map((title,i)=>
+      <button type="button" key={title} aria-pressed={tab===i} onClick={()=>setTab(i)} disabled={i===1&&!category}>{title}</button>)}</div>
+    <form className="admin-form catalog-admin-form" hidden={tab===1} onInvalidCapture={()=>setTab(0)} onSubmit={save} id="category-edit">
       <input name="id" type="hidden" value={category?.id ?? ""} />
       <fieldset className="admin-product-panels" disabled={pending}>
         <div className="admin-product-editor-grid">
           <div className="catalog-admin-form">
-            <section className="admin-card catalog-admin-fields admin-product-fields">
+            <section hidden={tab!==0} className="admin-card catalog-admin-fields admin-product-fields">
               <h2 className="catalog-admin-wide">Category details</h2>
               <label>Category name<input required maxLength={120} name="name" value={name} onChange={(event) => {
                 setName(event.target.value);
@@ -92,7 +97,7 @@ export function CategoryForm({ category, categories, products }: { category?: Ad
               <label className="catalog-admin-wide">Description<textarea name="description" defaultValue={category?.description ?? ""} maxLength={1500} rows={3} /></label>
               <Check name="is_active" label="Active in storefront" checked={category?.is_active} />
             </section>
-            <section className="admin-card catalog-admin-form"><h2>Search and SEO</h2>
+            <section hidden={tab!==2} className="admin-card catalog-admin-form"><h2>Search and SEO</h2>
               <Field name="seo_title" label="SEO title" initial={category?.seo_title} />
               <label>Meta description<textarea name="meta_description" defaultValue={category?.meta_description ?? ""} maxLength={500} rows={2} /></label>
               {category?.is_active && <Link className="admin-text-link" href={`/categories/${category.slug}`} target="_blank">Open storefront category</Link>}
@@ -122,63 +127,68 @@ export function CategoryForm({ category, categories, products }: { category?: Ad
           </section>
         </div>
       </fieldset>
-      <Notice state={state} /><button className="admin-primary" disabled={pending}>{pending ? "Saving…" : "Save category"}</button>
+      <Notice state={state} />
     </form>
-    {category && <CategoryAssignments category={category} products={products} />}
+    {category && tab===1 && <CategoryAssignments category={category} products={products} categories={categories} />}
   </>;
 }
 
-function CategoryAssignments({ category, products }: { category: AdminCategory; products: AdminProduct[] }) {
-  const [state, action, pending] = useActionState(assignCategoryProducts, {});
-  const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const available = products.filter((product) => product.category_id !== category.id &&
-    !product.taazivo_product_categories.some(({ category_id }) => category_id === category.id));
-  const shown = available.filter((product) => product.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const assignments = selected.filter((id) => available.some((item) => item.id === id));
-  return <form id="category-assignment" className="admin-card catalog-admin-form admin-data-status" action={action}>
-    <h2>Assign products</h2>
-    <input type="hidden" name="category_id" value={category.id} />
-    {assignments.map((id) => <input key={id} type="hidden" name="products" value={id} />)}
-    <label>Find products<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-    <div className="admin-category-options">{shown.map(({ id, name }) => <label className="catalog-admin-check" key={id}>
-      <input type="checkbox" checked={selected.includes(id)} onChange={({ target }) => setSelected(target.checked ? [...selected, id] : selected.filter((value) => value !== id))} />{name}
-    </label>)}</div>
-    {!shown.length && <p>No unassigned products match.</p>}
-    <button className="admin-primary" disabled={pending || !assignments.length}>{pending ? "Assigning…" : `Assign ${assignments.length} products`}</button>
-    <Notice state={state} />
+function CategoryAssignments({category,products,categories}:{category:AdminCategory;products:AdminProduct[];categories:AdminCategory[]}){
+  const [state,action,pending]=useActionState(assignCategoryProducts,{});
+  const [search,setSearch]=useState("");
+  const [page,setPage]=useState(1);
+  const [membership,setMembership]=useState("");
+  const [changes,setChanges]=useState<Record<string,boolean>>({});
+  const assigned=(p:AdminProduct)=>p.category_id===category.id||p.taazivo_product_categories.some(a=>a.category_id===category.id);
+  const checked=(p:AdminProduct)=>changes[p.id]??assigned(p);
+  const shown=filterCatalogRows(products,{search,category:"",status:""}).filter(p=>!membership||checked(p)===(membership==="yes"));
+  const last=Math.max(1,Math.ceil(shown.length/5));
+  const current=Math.min(page,last);
+  const modified=products.filter(p=>checked(p)!==assigned(p));
+  function toggle(choices:AdminProduct[],value:boolean){
+    setChanges(old=>({...old,...Object.fromEntries(choices.filter(p=>p.category_id!==category.id).map(p=>[p.id,value]))}));
+  }
+  return <form id="category-assignment" action={action}>
+    <input type="hidden" name="category_id" value={category.id}/>
+    {modified.map(p=><input key={p.id} type="hidden" name={checked(p)?"products":"remove"} value={p.id}/>)}
+    <div className="ops-filter admin-card"><input type="search" aria-label="Find products" placeholder="Search product or SKU" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}}/>
+      <select aria-label="Membership" value={membership} onChange={e=>{setMembership(e.target.value);setPage(1)}}><option value="">All products</option><option value="yes">Assigned</option><option value="no">Unassigned</option></select>
+      <button type="button" className="admin-secondary" onClick={()=>toggle(shown,true)}>Add matching products</button></div>
+    <section className="admin-card ops-block"><h2>{products.filter(checked).length} products assigned</h2>
+    <Notice state={state}/>{pending&&<p role="status">Saving assignments…</p>}
+    <div className="catalog-admin-scroll"><table><thead><tr><th><input type="checkbox" aria-label="Assign all matching products" checked={!!shown.length&&shown.every(checked)} onChange={e=>toggle(shown,e.target.checked)}/></th><th>Product</th><th>Primary category</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{shown.slice((current-1)*5,current*5).map(p=><tr key={p.id}><td><input type="checkbox" checked={checked(p)} aria-label={p.name} disabled={pending||p.category_id===category.id} onChange={e=>toggle([p],e.target.checked)}/></td>
+    <td><div className="admin-table-product">{p.product_images[0]&&<img src={p.product_images[0].image_url} width={42} height={42} loading="lazy" alt=""/>}{p.name}</div></td>
+    <td>{categories.find(c=>c.id===p.category_id)?.name}</td><td>{p.is_active?"Active":"Inactive"}</td>
+    <td>{p.category_id===category.id?<Link href={"/admin/products/"+p.id}>Edit primary</Link>:<button type="button" disabled={pending} onClick={()=>toggle([p],!checked(p))}>{checked(p)?"Remove":"Add"}</button>}</td></tr>)}</tbody></table></div>
+    <div className="admin-table-footer"><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>Previous</button>{current} / {last}<button type="button" disabled={current>=last} onClick={()=>setPage(current+1)}>Next</button></div>
+    {!shown.length&&<p>No matching products.</p>}</section>
   </form>;
 }
 
-export function CategoriesTable({ categories, products }: { categories: AdminCategory[]; products: AdminProduct[] }) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const categoryMap = new Map(categories.map((category) => [category.id, category.name]));
-  const displayed = categories.filter((category) => (!status || category.is_active === (status === "active")) &&
-    [category.name, category.slug, categoryMap.get(category.parent_id ?? "")].some((item) => item?.toLowerCase().includes(search.trim().toLowerCase())));
-  return <section className="admin-card admin-table-panel">
-    <div className="catalog-admin-toolbar admin-table-toolbar">
-      <input type="search" aria-label="Search categories" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search categories…" />
-      <select aria-label="Category status" value={status} onChange={(event) => setStatus(event.target.value)}>
-        <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
-      </select>
+export function CategoriesTable({categories,products}:{categories:AdminCategory[];products:AdminProduct[]}){
+  const [search,setSearch]=useState("");
+  const [parent,setParent]=useState("");
+  const [status,setStatus]=useState("");
+  const names=new Map(categories.map(c=>[c.id,c.name]));
+  const shown=categories.filter(c=>(!parent||c.parent_id===parent||c.id===parent)&&(!status||c.is_active===(status==="active"))&&
+    [c.name,c.slug,names.get(c.parent_id??"")].some(s=>s?.toLowerCase().includes(search.trim().toLowerCase())));
+  return <>
+    <div className="admin-card ops-filter">
+      <input type="search" aria-label="Search categories" placeholder="Search category or subcategory" value={search} onChange={e=>setSearch(e.target.value)}/>
+      <select aria-label="Parent category" value={parent} onChange={e=>setParent(e.target.value)}><option value="">All categories</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select>
+      <select aria-label="Visibility" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Active & inactive</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
     </div>
-    <div className="catalog-admin-scroll"><table className="catalog-admin-table">
-      <thead><tr><th>Category</th><th>Parent</th><th>Subcategories</th><th>Products</th><th>Display order</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>{displayed.map((category) => <tr key={category.id}>
-        <td><div className="admin-table-product">{category.image_url && <img src={category.image_url} width={42} height={42} alt="" loading="lazy" />}
-          <div><Link href={`/admin/categories/${category.id}`} className="admin-text-link">{category.name}</Link><small>{category.slug}</small></div></div></td>
-        <td>{categoryMap.get(category.parent_id ?? "") ?? "—"}</td>
-        <td>{categories.filter(({ parent_id }) => parent_id === category.id).length}</td>
-        <td>{products.filter((product) => product.category_id === category.id ||
-          product.taazivo_product_categories.some(({ category_id }) => category_id === category.id)).length}</td>
-        <td>{category.sort_order}</td><td><span className="admin-status-pill" data-active={category.is_active}>{category.is_active ? "Active" : "Inactive"}</span></td>
-        <td><div className="cms-controls"><Link href={`/admin/categories/${category.id}`}>Edit</Link>
-          <Link href={`/admin/categories/${category.id}#category-assignment`}>Assign products</Link></div></td>
-      </tr>)}</tbody>
-    </table></div>
-    {!displayed.length && <p className="admin-table-empty">No categories match your filters.</p>}
-  </section>;
+    <div className="ops-categories">{shown.map(c=>{
+      const count=products.filter(p=>p.category_id===c.id||p.taazivo_product_categories.some(a=>a.category_id===c.id)).length;
+      return <Link href={"/admin/categories/"+c.id} className="admin-card" key={c.id}>
+        {c.image_url&&<img src={c.image_url} alt="" loading="lazy"/>}
+        <h2>{c.name}</h2><p>{count} {count===1?"product":"products"}</p><small>{names.get(c.parent_id??"")||categories.filter(a=>a.parent_id===c.id).map(a=>a.name).join(" • ")}</small>
+        <div><span className="ops-pill">{c.is_active?"Active":"Inactive"}</span><b>Edit →</b></div>
+      </Link>;
+    })}</div>
+    {!shown.length&&<p>No categories match your filters.</p>}
+  </>;
 }
 
 function sortedProductImages(product?: AdminProduct) {
@@ -201,14 +211,16 @@ function SelectedPhoto({ file, alt = "" }: { file: File; alt?: string }) {
 }
 
 type GalleryItem = { key: string; path?: string; file?: File; alt: string };
-const productTabs = ["Details & media", "Selling packs", "SEO & search", "Store preview"];
+const productTabs = ["Details & media", "Selling packs", "SEO & preview"];
 
-export function ProductForm({ product, categories, costs, catalogImages }: {
-  product?: AdminProduct; categories: AdminCategory[]; costs: Record<string, number>; catalogImages: { value: string; src: string; title: string; collection: string }[];
+export function ProductForm({ product, categories, costs, catalogImages, prices }: {
+  product?: AdminProduct; categories: AdminCategory[]; costs: Record<string, number>; prices: Record<string,number>; catalogImages: { value: string; src: string; title: string; collection: string }[];
 }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof saveProducts>>>({});
   const [pending, startSaving] = useTransition();
   const [tab, setTab] = useState(0);
+  const [photo,setPhoto]=useState(0);
+  const [packIndex,setPackIndex]=useState(0);
   const [dirty, setDirty] = useState(false);
   const router = useRouter();
   const [newPacks, setNewPacks] = useState<number[]>(product ? [] : [1]);
@@ -227,6 +239,8 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
   const [uploadingFile, setUploadingFile] = useState<"new" | string>("new");
   const fileInput = useRef<HTMLInputElement>(null);
   const primary = gallery[0];
+  const selectedPhoto=Math.min(photo,gallery.length-1);
+  const pack=product?.product_variants[packIndex];
 
   useAdminUnsavedChanges(dirty);
 
@@ -292,7 +306,7 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
       requestAnimationFrame(() => target.reportValidity());
     }}>
     <input name="id" type="hidden" value={product?.id ?? ""} />
-    <div className="admin-page-heading admin-product-title"><div><h1>{product?.name ?? "Add product"}</h1><p>Set up the listing, media, categories and selling packs.</p></div>
+    <div className="admin-page-heading admin-product-title"><div><h1>{product?"Edit product — "+(tab?productTabs[tab]:product.display_name||product.name):"Add product"}</h1><p>Set up the listing, media, categories and selling packs.</p></div>
       <button className="admin-primary" disabled={pending}>{pending ? "Saving…" : "Save product"}</button>
     </div>
     <div className="admin-tabbar" role="group" aria-label="Product editor sections">
@@ -312,10 +326,6 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
             <label>URL slug<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={80} value={slug} onChange={(event) => {
               slugEdited.current = true; setSlug(event.target.value);
             }} /></label>
-            <label className="catalog-admin-wide">Description<textarea name="description" defaultValue={product?.description ?? ""} maxLength={3000} rows={4} /></label>
-          </section>
-          <section className="admin-card catalog-admin-fields admin-product-fields admin-product-organization">
-            <h2 className="catalog-admin-wide">Organization</h2>
             <label>Primary category<select name="category_id" required defaultValue={product?.category_id ?? ""}>
               <option value="" disabled>Select category</option>{categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
             </select></label>
@@ -331,7 +341,9 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
                   <label className="catalog-admin-check" key={id}><input type="checkbox" checked={additional.includes(id)} onChange={({ target }) => setAdditional(target.checked ? [...additional, id] : additional.filter((current) => current !== id))} />{name}</label>)}</div>
               </details>
             </div>
+            <Field name="aliases" label="Search aliases" initial={product?.aliases} />
             <Field name="popular_rank" label="Popularity order" type="number" required initial={product?.popular_rank ?? 99} />
+            <label className="catalog-admin-wide">Description<textarea name="description" defaultValue={product?.description ?? ""} maxLength={3000} rows={4} /></label>
           </section>
         </div>
         <div className="catalog-admin-form">
@@ -341,6 +353,8 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
               {primary?.file ? <SelectedPhoto file={primary.file} alt={primary.alt} /> : primary?.path
                 ? <img src={primary.path} alt={primary.alt} /> : <div><ImagePlus size={24} /><p>No product image yet</p></div>}
             </div>}
+            <div className="ops-thumbnails">{gallery.map((image,i)=><button key={image.key} type="button" aria-label={"Edit photo "+(i+1)} aria-pressed={selectedPhoto===i} onClick={()=>setPhoto(i)}>
+              {image.file?<SelectedPhoto file={image.file}/>:<img alt="" src={image.path}/>}</button>)}</div>
             <div className="admin-media-drop" onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
               onDrop={(event) => { event.preventDefault(); addFiles(Array.from(event.dataTransfer.files)); }}>
               <input ref={fileInput} className="admin-visually-hidden" type="file" accept={catalogImageTypes.join(",")} multiple={uploadingFile === "new"}
@@ -351,14 +365,14 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
               <p>Drop product images here</p>
               <div className="cms-controls">
                 <button type="button" className="admin-secondary" onClick={() => { setUploadingFile("new"); if (fileInput.current) { fileInput.current.multiple = true; fileInput.current.click(); } }}><ImagePlus size={16} /> Upload images</button>
-                <MediaPicker images={[...catalogImages, ...bundledPickerImages]} onSelect={(image) => {
+                <MediaPicker label="Choose existing" images={[...catalogImages, ...bundledPickerImages]} onSelect={(image) => {
                   if (!gallery.some(({ path }) => image.value === path)) updateGallery([...gallery, { key: image.value, path: image.value, alt: "" }]);
                 }} />
               </div>
               <small>JPG, PNG or WebP. Up to 12 images and 6 MB of new files per save.</small>
             </div>
             {photoError && <p className="admin-error" role="alert">{photoError}</p>}
-            {gallery.length > 0 && <ol className="admin-product-gallery">{gallery.map((image, index) => <li key={image.key}
+            {gallery.length > 0 && <ol className="admin-product-gallery">{gallery.map((image, index) => <li hidden={index!==selectedPhoto} key={image.key}
               onDragOver={(event) => { if (event.dataTransfer.types.includes("application/taazivo-image")) event.preventDefault(); }}
               onDrop={(event) => { event.preventDefault(); movePhoto(event.dataTransfer.getData("application/taazivo-image"), index); }}>
               <div draggable title="Drag to reorder" className="admin-gallery-thumbnail" onDragStart={(event) => event.dataTransfer.setData("application/taazivo-image", image.key)}>
@@ -388,32 +402,41 @@ export function ProductForm({ product, categories, costs, catalogImages }: {
           </section>
         </div>
       </div>
-      <section className="admin-card catalog-admin-form" data-product-panel="1" hidden={tab !== 1}>
-        <h2>Selling packs</h2>
+      <div data-product-panel="1" hidden={tab !== 1}>
+       <section className="admin-card ops-block"><h2>Selling packs</h2>
+        <div className="catalog-admin-scroll"><table><thead><tr>{["SKU","Pack size","Unit","Selling price","Cost estimate","Max / order","Available",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{product?.product_variants.map((p,i)=><tr key={p.id}><td>{p.sku}</td><td>{p.label}</td><td>{p.unit}</td><td>{prices[p.id]?"₹"+prices[p.id]/100:"Unpriced"}</td><td>{costs[p.id]!=null?"₹"+costs[p.id]/100:"—"}</td><td>{p.maximum_order}</td><td>{p.is_active?"Active":"Inactive"}</td><td><button type="button" onClick={()=>setPackIndex(i)}>Edit</button></td></tr>)}</tbody></table></div></section>
+       <div className="ops-split ops-block"><section className="admin-card catalog-admin-form">
+        <h2>Add or edit selling pack</h2>
         <p>Set selling prices in Daily Pricing. Leave available packs blank when stock is untracked.</p>
-        {product?.product_variants.map((pack) => <PackFields key={pack.id} slot={pack.id} pack={pack} cost={costs[pack.id]} />)}
+        {product?.product_variants.map((pack,i) => <div key={pack.id} hidden={packIndex!==i}><PackFields slot={pack.id} pack={pack} cost={costs[pack.id]} /></div>)}
         {newPacks.map((slot) => <PackFields key={slot} slot={String(slot)} />)}
         <button className="admin-secondary" type="button" disabled={newPacks.length + (product?.product_variants.length ?? 0) >= 40}
           onClick={() => { setNewPacks((list) => [...list, (list.at(-1) ?? 0) + 1]); setDirty(true); }}><Plus size={16} /> Add selling pack</button>
-      </section>
+      </section><section className="admin-card ops-pack-preview"><h2>Storefront preview</h2>
+        {primary?.file?<SelectedPhoto file={primary.file}/>:primary?.path&&<img alt={primary.alt} src={primary.path}/>}
+        <h2>{displayName||name}</h2><p>{pack&&prices[pack.id]?"₹"+prices[pack.id]/100+" / "+pack.label:"No published price"}</p>
+        {product?.is_active&&<Link className="admin-primary" href={"/products/"+product.slug} target="_blank">View on storefront</Link>}
+      </section></div></div>
       <div className="admin-product-editor-grid" data-product-panel="2" hidden={tab !== 2}>
         <section className="admin-card catalog-admin-form"><h2>Search and SEO</h2>
-          <Field name="aliases" label="Search aliases" initial={product?.aliases} />
+
           <label>SEO title<input name="seo_title" value={seoTitle} maxLength={160} onChange={(event) => setSeoTitle(event.target.value)} /></label>
           <label>Meta description<textarea name="meta_description" value={seoDescription} maxLength={500} onChange={(event) => setSeoDescription(event.target.value)} /></label>
-        </section>
-        <section className="admin-card catalog-admin-form"><h2>Search result preview</h2>
+          <h2>Search result preview</h2>
           <small>taazivo.vercel.app/products/{slug || "product-slug"}</small><strong>{seoTitle || displayName || name || "Product name"}</strong>
           <p>{seoDescription || "Add a meta description to preview your search result."}</p>
         </section>
-      </div>
-      {tab === 3 && <section className="admin-card catalog-admin-form">
-        {product?.is_active ? <StorefrontPreview title={`Published product page · ${product.name}`} src={`/products/${product.slug}`} device="Desktop" /> :
-          <div className="admin-product-preview">
-            {primary?.file ? <SelectedPhoto file={primary.file} alt={primary.alt} /> : primary?.path && <img src={primary.path} alt={primary.alt} />}
-            <div><h2>{displayName || name || "Product name"}</h2><p>The storefront page becomes available when this product is active and has a priced selling pack.</p></div>
-          </div>}
+      {tab === 2 && <section className="admin-card catalog-admin-form"><h2>Storefront product preview</h2>
+        <div className="ops-pack-preview">
+          {primary?.file ? <SelectedPhoto file={primary.file} alt={primary.alt} /> : primary?.path && <img src={primary.path} alt={primary.alt} />}
+          <h2>{displayName || name}</h2>
+          <p>{pack&&prices[pack.id]?"₹"+prices[pack.id]/100+" / "+pack.label:"No published price"}</p>
+          <div className="ops-tabs">{product?.product_variants.map((p,i)=><button key={p.id} type="button" aria-pressed={i===packIndex} onClick={()=>setPackIndex(i)}>{p.label}</button>)}</div>
+          {product?.is_active&&pack?.is_active&&prices[pack.id]>0&&<Link className="admin-primary" href={"/products/"+product.slug} target="_blank">Open storefront product</Link>}
+        </div>
       </section>}
+      </div>
     </fieldset>
     {pending && <p role="status">Saving product{gallery.some(({ file }) => file) ? " and uploading photos" : ""}…</p>}
     <Notice state={state} />
@@ -446,16 +469,18 @@ export function ProductsTable({ products, categories, prices }: {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
+  const [available,setAvailable]=useState("");
   const [sort, setSort] = useState("name");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
-  const pageSize = 12;
+  const pageSize = 5;
   const categoryMap = new Map(categories.map(({ id, name, slug }) => [id, { name, slug }]));
   const price = (product: AdminProduct) => {
     const values = product.product_variants.flatMap(({ id, is_active }) => is_active && prices[id] != null ? [prices[id]] : []);
     return values.length ? Math.min(...values) : null;
   };
-  const visible = filterCatalogRows(products, { search, category, status }).sort((left, right) =>
+  const sellable=(p:AdminProduct)=>p.is_active&&categories.some(c=>c.id===p.category_id&&c.is_active)&&p.product_variants.some(v=>v.is_active&&prices[v.id]>0&&(v.stock===null||v.stock>=v.minimum_order));
+  const visible = filterCatalogRows(products, { search, category, status }).filter(p=>!available||sellable(p)===(available==="yes")).sort((left, right) =>
     sort === "price" ? (price(left) ?? Infinity) - (price(right) ?? Infinity) || left.name.localeCompare(right.name)
       : sort === "updated" ? (right.updated_at ?? "").localeCompare(left.updated_at ?? "") : left.name.localeCompare(right.name));
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -486,6 +511,7 @@ export function ProductsTable({ products, categories, prices }: {
           <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); setSelected([]); }}>
             <option value="">All categories</option>{categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select></label>
+        <select aria-label="Availability" value={available} onChange={e=>{setAvailable(e.target.value);setPage(1);setSelected([])}}><option value="">Availability</option><option value="yes">Available</option><option value="no">Unavailable</option></select>
         <label><span className="admin-visually-hidden">Sort products</span>
           <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}>
             <option value="name">Sort by name</option><option value="updated">Recently updated</option><option value="price">Lowest price</option>
@@ -496,7 +522,7 @@ export function ProductsTable({ products, categories, prices }: {
       {selected.map((id) => <input key={id} type="hidden" name="products" value={id} />)}
       <div className="catalog-admin-scroll"><table className="catalog-admin-table">
         <thead><tr><th><input type="checkbox" aria-label="Select products on this page" checked={allSelected} onChange={(event) => toggle(shown.map(({ id }) => id), event.target.checked)} /></th>
-          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>Availability</th><th>Updated</th><th>Actions</th></tr></thead>
+          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>Availability</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{shown.map((product) => {
           const image = orderedImages(product)[0];
           const currentPrice = price(product);
@@ -506,8 +532,8 @@ export function ProductsTable({ products, categories, prices }: {
               <div><Link className="admin-text-link" href={`/admin/products/${product.id}`}>{product.display_name || product.name}</Link><small>{product.product_variants[0]?.sku ?? product.slug}</small></div></div></td>
             <td>{categoryMap.get(product.category_id)?.name ?? "—"}</td><td>{product.product_variants.length}</td>
             <td>{currentPrice === null ? "—" : formatter.format(currentPrice / 100)}</td>
+            <td>{sellable(product)?"Available":"Unavailable"}</td>
             <td><span className="admin-status-pill" data-active={product.is_active}>{product.is_active ? "Active" : "Inactive"}</span></td>
-            <td>{product.updated_at ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(product.updated_at)) : "—"}</td>
             <td><Link href={`/admin/products/${product.id}`} aria-label={`Edit ${product.name}`}>Edit</Link></td>
           </tr>;
         })}</tbody>
@@ -529,7 +555,7 @@ export function ProductsTable({ products, categories, prices }: {
       </div>}
       <Notice state={state} />
     </form>
-    <ProductCsv />
+    <details><summary>Import or bulk edit products</summary><ProductCsv /></details>
   </>;
 }
 

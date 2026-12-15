@@ -89,14 +89,16 @@ export async function assignCategoryProducts(_: State, form: FormData): Promise<
   const auth = await catalogActionAccess();
   if (!auth) return { error: "Catalog access required." };
   const id = value(form, "category_id");
-  const products = [...new Set(form.getAll("products"))];
-  if (!isCmsId(id) || !products.length || products.length > 250 || !products.every(isCmsId)) {
-    return { error: "Select between 1 and 250 products." };
+  const add = [...new Set(form.getAll("products"))];
+  const remove = [...new Set(form.getAll("remove"))];
+  const count=add.length+remove.length;
+  if (!isCmsId(id) || !count || count > 250 || ![...add,...remove].every(isCmsId)) {
+    return { error: "Change between 1 and 250 assignments." };
   }
-  const result = await auth.rpc("taazivo_assign_catalog_category", { category_id: id, product_ids: products });
-  if (result.error) return { error: result.error.code === "PGRST202" ? "Apply the catalog media migration to assign products in bulk." : errorMessage(result.error) };
+  const result = await auth.rpc("taazivo_category_membership", { p_category: id, p_add: add,p_remove:remove });
+  if (result.error) return { error: errorMessage(result.error) };
   refreshCatalog();
-  return { success: `Added ${result.data} ${result.data === 1 ? "product" : "products"} to the category.` };
+  return { success: "Category assignments saved." };
 }
 
 export async function saveProducts(_: State, form: FormData): Promise<State> {

@@ -1,62 +1,47 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminMetrics } from "../../../OperationSummary";
-import { isCmsId } from "@/lib/cmsModel";
 import { requireOrders } from "@/lib/orderData";
-import { addressText, orderStatuses, type Order } from "@/lib/orderModel";
-import { indiaDateTime } from "@/lib/adminTime";
+import { directory, pageOf } from "@/lib/customerDirectory";
+import { addressText,orderStatuses,type Order } from "@/lib/orderModel";
 import { money } from "@/lib/storefrontCatalog";
+import { indiaDateTime } from "@/lib/adminTime";
+import { isCmsId } from "@/lib/cmsModel";
+import { AdminMetrics } from "../../../OperationSummary";
 
-export const metadata = { title: "Customer profile" };
-type CustomerOrder = Pick<Order, "id" | "order_number" | "created_at" | "delivery_date" | "status" | "total_paise" | "address_snapshot">;
-
-export default async function CustomerProfile({ params, searchParams }: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const { auth } = await requireOrders();
-  const { id } = await params;
-  if (!isCmsId(id)) notFound();
-  const { page: requestedPage } = await searchParams;
-  const page = typeof requestedPage === "string" && /^[1-9][0-9]{0,4}$/.test(requestedPage) ? Number(requestedPage) : 1;
-  const size = 25;
-  const orders = auth.from("taazivo_orders").select("id,order_number,created_at,delivery_date,status,total_paise,address_snapshot", { count: "exact" })
-    .eq("customer_id", id).order("created_at", { ascending: false }).order("id").range((page - 1) * size, page * size - 1).returns<CustomerOrder[]>();
-  const latest = auth.from("taazivo_orders").select("created_at,address_snapshot").eq("customer_id", id)
-    .order("created_at", { ascending: false }).order("id").limit(1)
-    .maybeSingle<Pick<CustomerOrder, "address_snapshot" | "created_at">>();
-  const delivered = auth.from("taazivo_orders").select("id", { count: "exact", head: true }).eq("customer_id", id)
-    .in("status", ["delivered", "replacement_requested"]);
-  const [orderPage, profile, completed] = await Promise.all([orders, latest, delivered]);
-  if (orderPage.error || profile.error || completed.error) return <p role="alert">Customer history could not be loaded.</p>;
-  if (!profile.data) notFound();
-  const address = profile.data.address_snapshot;
+export default async function CustomerProfile({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{page?:string}>}){
+  const {auth}=await requireOrders();
+  const {id}=await params;
+  if(!isCmsId(id))notFound();
+  const page=pageOf((await searchParams).page);
+  const [data,orders]=await Promise.all([directory(auth,{},id),auth.from("taazivo_orders")
+    .select("id,order_number,created_at,payment_status,status,total_paise").eq("customer_id",id)
+    .order("created_at",{ascending:false}).range((page-1)*10,page*10-1).returns<Order[]>()]);
+  if(!data||orders.error)return <p role="alert">Customer details could not be loaded.</p>;
+  const c=data.rows[0];
+  if(!c)notFound();
   return <>
-    <Link className="cms-back" href="/admin/customers">← Customers</Link>
-    <div className="admin-page-heading"><div><h1>{address.full_name}</h1><p>Order history and latest delivery details.</p></div></div>
+    <div className="admin-page-heading"><div><h1>{c.name}</h1><p>Customer {c.id.slice(0,8)} {c.created_at&&"• Registered "+indiaDateTime(c.created_at)}</p></div>
+      <a href="#history" className="admin-primary">View orders</a></div>
     <AdminMetrics metrics={[
-      { label: "Orders", value: orderPage.count },
-      { label: "Completed deliveries", value: completed.count },
-      { label: "Latest order", value: indiaDateTime(profile.data.created_at) },
-    ]} />
-    <section className="admin-card admin-data-status">
-      <h2>Latest order address</h2><p>{addressText(address)}</p>
-      {address.phone && <p>{address.phone}</p>}
-    </section>
-    <section className="admin-card catalog-admin-scroll admin-data-status">
-      <h2>Orders</h2>
-      {orderPage.data.length ? <table className="catalog-admin-table">
-        <thead><tr><th>Order</th><th>Delivery date</th><th>Locality</th><th>Status</th><th>Total</th></tr></thead>
-        <tbody>{orderPage.data.map((order) => <tr key={order.id}>
-          <td><Link className="admin-text-link" href={`/admin/orders/${order.id}`}>{order.order_number}</Link></td>
-          <td>{order.delivery_date}</td><td>{order.address_snapshot.locality}</td>
-          <td>{orderStatuses[order.status]}</td><td>₹{money(order.total_paise / 100)}</td>
-        </tr>)}</tbody>
-      </table> : <p>No orders on this page.</p>}
-      <nav className="catalog-admin-toolbar admin-data-status" aria-label="Order history pages">
-        {page > 1 && <Link className="admin-secondary" href={`?page=${page - 1}`}>Previous</Link>}
-        {(orderPage.count ?? 0) > page * size && <Link className="admin-secondary" href={`?page=${page + 1}`}>Next</Link>}
-      </nav>
+      {label:"Orders",value:c.orders,description:"Placed orders"},
+      {label:"Delivered value",value:"₹"+money(c.delivered/100),description:"Delivered orders"},
+      {label:"Saved addresses",value:data.addresses.length,description:"Customer account"},
+      ...(data.tickets?[{label:"Support requests",value:data.tickets.filter(t=>["open","in_progress"].includes(t.status)).length,description:"Open tickets"}]:[])
+    ]}/>
+    <div className="ops-pair">
+      <section className="admin-card"><h2>Contact & saved addresses</h2><p>{c.name} · {c.phone}</p>
+        {data.addresses.map(a=><div key={a.id} className="ops-block"><b>{a.kind}{a.is_default?" • Default":""}</b><p>{addressText(a)}</p></div>)}
+        {!data.addresses.length&&<p>No saved addresses.</p>}</section>
+      {data.tickets&&<section className="admin-card"><h2>Account support</h2>
+        {data.tickets.map(t=><Link className="ops-priority" href={"/admin/support/"+t.id} key={t.id}>{t.category} • {t.status} →</Link>)}
+        {!data.tickets.length&&<p>No support requests.</p>}</section>}
+    </div>
+    <section className="admin-card ops-block" id="history"><h2>Order history</h2>
+      <div className="catalog-admin-scroll"><table><thead><tr>{["Order","Date","Payment","Status","Total",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{orders.data.map(o=><tr key={o.id}><td>{o.order_number}</td><td>{indiaDateTime(o.created_at)}</td><td>{o.payment_status}</td>
+        <td>{orderStatuses[o.status]}</td><td>₹{money(o.total_paise/100)}</td><td><Link href={"/admin/orders/"+o.id}>View →</Link></td></tr>)}</tbody></table></div>
+      {!orders.data.length&&<p>No orders on this page.</p>}
+      <nav className="admin-table-footer">{page>1&&<Link href={"?page="+(page-1)}>Previous</Link>}{page*10<c.orders&&<Link href={"?page="+(page+1)}>Next</Link>}</nav>
     </section>
   </>;
 }

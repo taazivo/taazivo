@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { downloadCatalogCsv, parseCatalogCsv, parsePaise } from "@/lib/catalogCsv";
@@ -15,7 +16,7 @@ export type PricingRow = {
 };
 const rupees = (paise?: number) => paise == null ? "—" : `₹${money(paise / 100)}`;
 
-export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[]; date: string; today: string; draft: PriceDraft }) {
+export function DailyPricing({ rows, date, today, draft, last }: {last:string; rows: PricingRow[]; date: string; today: string; draft: PriceDraft }) {
   const [edited, setEdited] = useState<Record<string, string | undefined>>(() => Object.fromEntries(draft.entries.map((item) => [item.variant_id, String(item.price_paise / 100)])));
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -35,7 +36,7 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
     (!status || (status === "due" ? row.available && !row.published : status === "changed" ? Boolean(edited[row.id]) : !row.available)) &&
     [row.name, row.sku, row.label].some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
   const categories = [...new Set(rows.map(({ category }) => category))].filter(Boolean);
-  const pageSize = 12;
+  const pageSize = 5;
   const lastPage = Math.max(1, Math.ceil(visible.length / pageSize));
   const selectedPage = Math.min(page, lastPage);
   const shown = visible.slice((selectedPage - 1) * pageSize, selectedPage * pageSize);
@@ -84,12 +85,26 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
     });
   }
   return <>
+    <div className="admin-page-heading"><div><h1>Daily pricing</h1><p>Set selling prices once. Shop, product pages and Price Tracker use the same price.</p></div>
+      <button type="button" className="admin-primary" disabled={pending || !changes.length} onClick={()=>preview.current?.showModal()}>Publish prices</button></div>
     <AdminMetrics metrics={[
+      {label:"Active packs",value:rows.filter(r=>r.available).length,description:"All saleable variants"},
+      {label:"Updated for date",value:rows.filter(r=>r.available&&r.published).length,description:"Published effective prices"},
       { label: "Packs due", value: rows.filter((row) => row.available && !row.published).length, description: date },
       { label: "Draft changes", value: changes.length, description: dirty ? "Unsaved changes" : "Saved draft" },
-      { label: "Price drops", value: editedPrices.filter((row) => row.next != null && row.previous != null && row.next < row.previous).length, description: "Against previous prices" },
-      { label: "Below cost", value: belowCost, description: "Draft prices to review" },
     ]} />
+    <nav className="ops-tabs"><Link href="/admin/pricing" aria-current="page">Daily price editor</Link><Link href="/admin/pricing/history">Price history</Link></nav>
+    <form id="pricing-schedule" className="admin-card ops-filter" action="/admin/pricing">
+      <label>Effective date<input type="date" name="date" min={today} max={last} defaultValue={date} required /></label>
+      <button className="admin-secondary" type="submit">Open date</button>
+      <button type="button" className="admin-secondary" disabled={pending} onClick={() => {
+        const source = selected.size ? rows.filter((row) => selected.has(row.id)) : rows;
+        setEdited((old) => ({ ...old, ...Object.fromEntries(source.flatMap((row) => row.previous == null ? [] : [[row.id, String(row.previous / 100)]])) }));
+      }}>Copy previous prices</button>
+      <input ref={fileRef} className="admin-visually-hidden" aria-label="Import pricing CSV" disabled={pending} type="file" accept=".csv,text/csv" onChange={(event) => void importPrices(event.target.files?.[0])} />
+      <button type="button" className="admin-secondary" disabled={pending} onClick={() => fileRef.current?.click()}>Import CSV</button>
+      {belowCost>0&&<span className="ops-pill">{belowCost} below cost</span>}
+    </form>
     <section className="admin-card catalog-admin-form admin-table-panel admin-pricing-workspace">
     <div className="catalog-admin-toolbar admin-table-toolbar">
       <label><span className="admin-visually-hidden">Search packs</span><input type="search" placeholder="Search product or SKU…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label>
@@ -116,7 +131,7 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
           const next = new Set(selected);
           shown.forEach(({ id }) => { if (event.target.checked) next.add(id); else next.delete(id); });
           setSelected(next);
-        }} /></th><th>Product / pack</th><th>Yesterday</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th><th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
+        }} /></th><th>Product / pack</th><th>Previous</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th><th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
       <tbody>{shown.map((row) => {
         const price = edited[row.id] ? parsePaise(edited[row.id]!) ?? undefined : row.current;
         const difference = price != null && row.previous != null ? price - row.previous : null;
@@ -153,14 +168,8 @@ export function DailyPricing({ rows, date, today, draft }: { rows: PricingRow[];
     </div>
     </section>
     <div className="catalog-admin-toolbar admin-data-status">
-      <button type="button" className="admin-secondary" disabled={pending} onClick={() => {
-        const source = selected.size ? rows.filter((row) => selected.has(row.id)) : rows;
-        setEdited((old) => ({ ...old, ...Object.fromEntries(source.flatMap((row) => row.previous == null ? [] : [[row.id, String(row.previous / 100)]])) }));
-      }}>Copy previous prices</button>
-      <input ref={fileRef} className="admin-visually-hidden" aria-label="Import pricing CSV" disabled={pending} type="file" accept=".csv,text/csv" onChange={(event) => void importPrices(event.target.files?.[0])} />
-      <button type="button" className="admin-secondary" disabled={pending} onClick={() => fileRef.current?.click()}>Import CSV</button>
       <button type="button" className="admin-secondary" onClick={() => submit(false)} disabled={pending || !dirty}>Save draft</button>
-      <button type="button" className="admin-primary" disabled={pending || !changes.length} onClick={() => preview.current?.showModal()}>Review prices</button>
+      <button type="button" className="admin-primary" disabled={pending || !changes.length} onClick={() => preview.current?.showModal()}>Review & publish</button>
     </div>
     <dialog ref={preview} className="admin-media-dialog" aria-label="Review price publication">
       <div className="admin-media-heading"><h2>Review price publication</h2><button className="admin-secondary" type="button" onClick={() => preview.current?.close()}>Close</button></div>
