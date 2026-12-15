@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import type { FormEvent } from "react";
 import { HeroUnderline } from "@/components/TaazivoIllustrations";
-import { money as formatPrice, productName, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
+import "./produce-card.css";
+import { marketComparison, money as formatPrice, productName, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
 
 export const shopFeaturedIds = ["potato", "tomato", "onion", "carrot", "banana", "apple", "spinach", "coriander"];
 
@@ -111,44 +112,42 @@ export function ShopCard({ product, pack, quantity, onPack, onQuantity, liked, o
   const name = productName(product);
   const addLabel = !product.inStock ? "Out of stock" : added ? "Added!" : "Add to Cart";
   const unit = unitName(product);
-  const difference = product.previousPrice - product.price;
-  const change = product.previousPrice ? Math.round(Math.abs(difference) / product.previousPrice * 100) : 0;
+  const comparison = marketComparison(pack);
   const availablePacks = product.packs.filter((entry) => entry.available);
   return <article className="shop-product">
-    {change > 0 && <span className={difference < 0 ? "shop-discount is-up" : "shop-discount"}>
-      {difference < 0 ? <ArrowUp /> : <ArrowDown />}{change}%
+    {comparison && comparison.percent > 0 && <span className={comparison.higher ? "shop-discount is-up" : "shop-discount"}
+      aria-label={comparison.percent + (comparison.higher ? "% above market" : "% below market")}>
+      {comparison.higher ? <ArrowUp /> : <ArrowDown />}{comparison.percent}%
     </span>}
     <button type="button" className="shop-favorite" aria-label={`Favorite ${name}`} aria-pressed={liked} onClick={onWishlist}>
       <Heart fill={liked ? "currentColor" : "none"} />
     </button>
     <Link className="shop-product-image" href={productUrl(product)} aria-label={`View ${name}`}>
-      <img src={productPhoto(product)} alt="" onError={(event) => {
+      <img loading="lazy" decoding="async" src={productPhoto(product)} alt="" onError={(event) => {
         const image = event.currentTarget;
         if (image.getAttribute("src") !== product.fallbackImage) image.src = product.fallbackImage;
       }} />
     </Link>
-    <div className="shop-product-info">
-      <h3><Link href={productUrl(product)}>{name}</Link></h3>
-      {product.hindiName && <span className="shop-product-local" lang="hi">{product.hindiName}</span>}
-      <div className="shop-product-price">
-        <strong>₹{formatPrice(product.price)}<small>/{unit}</small></strong>
-        {difference !== 0 && <del>₹{formatPrice(product.previousPrice)}/{unit}</del>}
+    <h3><Link href={productUrl(product)}>{name}</Link></h3>
+    <div className="shop-product-price">
+      <strong>₹{formatPrice(pack.price)}<small>/{unit}</small></strong>
+      {comparison && <span>Market price: ₹{formatPrice(comparison.price)}/{unit}</span>}
+    </div>
+    <div className="shop-buy">
+      <div className="shop-quantity" aria-label={`Quantity for ${name}`}>
+        <button type="button" aria-label={`Decrease quantity for ${name}`} disabled={!pack.available || quantity <= pack.minimum}
+          onClick={() => onQuantity(quantity - 1)}><Minus /></button>
+        {availablePacks.length > 1 ? <label>
+          <select aria-label={`Selling pack for ${name}`} value={pack.id} onChange={(event) => onPack(event.target.value)}>
+            {availablePacks.map((entry) => <option key={entry.id} value={entry.id}>{quantity > 1 ? `${quantity} × ` : ""}{entry.label}</option>)}
+          </select><ChevronDown />
+        </label> : <span>{quantity > 1 ? `${quantity} × ` : ""}{pack.label}</span>}
+        <button type="button" aria-label={`Increase quantity for ${name}`} disabled={!pack.available || quantity >= pack.maximum}
+          onClick={() => onQuantity(quantity + 1)}><Plus /></button>
       </div>
-      {difference > 0 && <span className="shop-saving">Save ₹{formatPrice(product.previousPrice - product.price)}/{unit}</span>}
+      <button type="button" className="shop-add" disabled={!product.inStock} aria-label={`${addLabel} – ${name}`} onClick={onAdd}>
+        {product.inStock && <ShoppingCart />}{product.inStock && !added ? "Add" : addLabel}
+      </button>
     </div>
-    <div className="shop-quantity" aria-label={`Quantity for ${name}`}>
-      <button type="button" aria-label={`Decrease quantity for ${name}`} disabled={!pack.available || quantity <= pack.minimum}
-        onClick={() => onQuantity(quantity - 1)}><Minus /></button>
-      {availablePacks.length > 1 ? <label>
-        <select aria-label={`Selling pack for ${name}`} value={pack.id} onChange={(event) => onPack(event.target.value)}>
-          {availablePacks.map((entry) => <option key={entry.id} value={entry.id}>{quantity > 1 ? `${quantity} × ` : ""}{entry.label}</option>)}
-        </select><ChevronDown />
-      </label> : <span>{quantity > 1 ? `${quantity} × ` : ""}{pack.label}</span>}
-      <button type="button" aria-label={`Increase quantity for ${name}`} disabled={!pack.available || quantity >= pack.maximum}
-        onClick={() => onQuantity(quantity + 1)}><Plus /></button>
-    </div>
-    <button type="button" className="shop-add" disabled={!product.inStock} aria-label={`${addLabel} – ${name}`} onClick={onAdd}>
-      <ShoppingCart />{addLabel}
-    </button>
   </article>;
 }

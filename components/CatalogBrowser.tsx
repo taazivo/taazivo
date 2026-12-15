@@ -17,7 +17,7 @@ import { matchesCategory, productForPack, selectedPack, hasPriceDropToday, hasPr
 import { ShopCard, ShopHero, ShopSort, ShopTabs, matchesShopProduce, shopFeaturedIds } from "@/components/ShopPresentation";
 import { StorefrontDialog, StorefrontService } from "@/components/StorefrontParts";
 import { useSiteActions } from "@/components/SiteFrame";
-import { CategoryDelivery, CategoryHero, CategoryProductCard, CategorySwitcher, CategoryToolbar } from "@/components/CategoryPresentation";
+import { CategoryDelivery, CategoryHero, CategorySwitcher, CategoryToolbar } from "@/components/CategoryPresentation";
 import type { CatalogItem } from "@/lib/catalogData";
 import "./catalog.css";
 import "./category-detail.css";
@@ -435,7 +435,10 @@ export function CatalogBrowser({
                 const quantity = Math.max(pack.minimum, Math.min(pack.maximum, quantities[product.id] ?? pack.minimum));
                 const liked = wishlist.includes(product.id);
                 const cartKey = `${product.id}:${pack.id}`;
-                const choosePack = (id: string) => setPackIds((previous) => ({ ...previous, [product.id]: id }));
+                const choosePack = (id: string) => {
+                  setPackIds((previous) => ({ ...previous, [product.id]: id }));
+                  setQuantities((previous) => ({ ...previous, [product.id]: 1 }));
+                };
                 const add = (count: number) => {
                   if (!pack.available) return;
                   addToCart(cartKey, count, pack.maximum);
@@ -443,11 +446,9 @@ export function CatalogBrowser({
                   setTimeout(() => setJustAdded((current) => current === cartKey ? null : current), 1000);
                 };
 
-                return isShop ? <ShopCard key={product.id} product={shown} pack={pack} quantity={quantity} onPack={choosePack}
+                return <ShopCard key={product.id} product={shown} pack={pack} quantity={quantity} onPack={choosePack}
                   onQuantity={(count) => setQuantities((previous) => ({ ...previous, [product.id]: count }))}
-                  liked={liked} onWishlist={() => toggleWishlist(product.id)} added={justAdded === cartKey} onAdd={() => add(quantity)} /> :
-                  <CategoryProductCard key={product.id} product={shown} pack={pack} liked={liked} added={justAdded === cartKey}
-                    onPack={choosePack} onFavorite={() => toggleWishlist(product.id)} onAdd={() => add(pack.minimum)} />;
+                  liked={liked} onWishlist={() => toggleWishlist(product.id)} added={justAdded === cartKey} onAdd={() => add(quantity)} />;
               })}
             </div>
           ) : (
