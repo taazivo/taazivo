@@ -9,7 +9,7 @@ test("order-only directory merges pages and keeps the latest buyer and paid amou
     payment_status: "collected", total_paise: 3900,
     address_snapshot: { full_name: "Test Buyer", locality: "Test area", phone: "1234567890", pin: "302001" },
   };
-  addBuyerOrders(buyers, [order, { ...order, customer_id: null }]);
+  addBuyerOrders(buyers, [order, { ...order, customer_id: null }, { ...order, customer_id: "unpaid", payment_status:"pending" }]);
   addBuyerOrders(buyers, [
     { ...order, status: "cancelled" },
     { ...order, payment_status: "pending" },
@@ -19,7 +19,7 @@ test("order-only directory merges pages and keeps the latest buyer and paid amou
   assert.equal(page.total, null);
   assert.equal(page.buyers, 1);
   assert.equal(page.repeat, 1);
-  assert.equal(page.rows[0].orders, 4);
+  assert.equal(page.rows[0].orders, 2);
   assert.equal(page.rows[0].paid, 2);
   assert.equal(page.rows[0].delivered, 3900);
   assert.equal(page.rows[0].name, "Test Buyer");

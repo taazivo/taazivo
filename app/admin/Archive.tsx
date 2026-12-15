@@ -32,7 +32,7 @@ export function Archive({
         style={{ color: "#a52922" }}
         disabled={pending || blocked}
       >
-        Archive {kind}
+        {kind === "zone" ? "Delete zone" : "Archive order"}
       </button>
       <small>
         {blocked

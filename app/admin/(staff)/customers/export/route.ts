@@ -8,7 +8,7 @@ export async function GET(request: NextRequest){
   const headers={"Cache-Control":"private, no-store"};
   if(access.state!=="staff" || access.role!=="super_admin")return new Response("Owner access required",{status:403,headers});
   const filters=Object.fromEntries(request.nextUrl.searchParams);
-  const rows=[["Customer ID","Name","Phone","Locality","PIN","Orders","Delivered INR"]];
+  const rows=[["Customer ID","Name","Phone","Locality","PIN","Paid orders","Delivered INR"]];
   for(let page=1;;page++){
     const data=await directory(access.auth,{...filters,page:String(page)});
     if(!data)return new Response("Export unavailable",{status:503,headers});

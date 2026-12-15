@@ -34,7 +34,10 @@ begin
  quote:=public.taazivo_checkout_quote(addr,lines);
  order_id:=public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
  perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
+ assert public.taazivo_customer_directory()->>'total'='0', 'Unpaid checkout counted';
  order_id:=public.taazivo_review_credit(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000',false,clock_timestamp(),'',false);
+ assert public.taazivo_customer_directory()->>'total'='1', 'Paid customer missing';
+ assert public.taazivo_customer_directory()#>>'{rows,0,paid}'='1';
  perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000002',true);
  begin
   perform public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000022',public.taazivo_checkout_quote(addr,lines));

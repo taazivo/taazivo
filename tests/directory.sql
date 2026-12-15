@@ -20,7 +20,10 @@ begin
  reset role;
  perform set_config('request.jwt.claim.sub',employee::text,true);
  data:=public.taazivo_customer_directory('person','','none');
- assert data->>'count'='1' and data#>>'{rows,0,name}'='Test Person' and data#>>'{rows,0,delivered}'='0';
+ assert data->>'count'='0' and data->>'total'='0';
+ assert public.taazivo_customer_directory(p_id=>buyer)->'rows'='[]'::jsonb;
+ begin perform public.taazivo_bulk_delete('category',jsonb_build_array(employee,employee));
+ raise exception 'Duplicate IDs accepted'; exception when invalid_parameter_value then null; end;
  select id into product from public.products where not is_demo limit 1;
  select id into category from public.categories where not is_demo and id<>(select category_id from public.products where id=product) limit 1;
  perform public.taazivo_category_membership(category,array[product],'{}');

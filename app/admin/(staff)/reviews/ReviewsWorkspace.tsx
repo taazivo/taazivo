@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { BulkList, SelectRow } from "../../BulkDelete";
 import { useRouter } from "next/navigation";
 import { MapPin, Pencil, Plus, Star, Trash2, Upload, X } from "lucide-react";
 import { addAdminReview, deleteAdminReview, updateAdminReview, uploadReviewPhoto } from "../../phase6Actions";
@@ -152,7 +154,7 @@ export function ReviewsWorkspace({
         </button>
       </div>
 
-      <nav className="ops-tabs">{Object.entries({all:"All reviews",...statusLabel}).map(([k,v])=><a key={k} href={`?status=${k}`} aria-current={initialStatus===k?"page":undefined}>{v}</a>)}</nav>
+      <nav className="ops-tabs">{Object.entries({all:"All reviews",...statusLabel}).map(([k,v])=><Link key={k} href={`?status=${k}`} aria-current={initialStatus===k?"page":undefined}>{v}</Link>)}</nav>
       <form className="admin-card ops-filter" style={{ marginBottom: "14px" }} method="get" action="/admin/reviews" key={`${initialStatus}:${initialSearch}`}>
         <label style={{ flex: "1 1 240px" }}>
           <span className="admin-visually-hidden">Search reviews</span>
@@ -166,6 +168,7 @@ export function ReviewsWorkspace({
 
       {deleteError && <p role="alert" className="admin-error" style={{ marginBottom: "12px" }}>{deleteError}</p>}
 
+      <BulkList kind="review" ids={reviews.map(r=>r.id)} key={JSON.stringify([initialStatus,initialSearch,initialTarget,initialRating])}>
       <section className="admin-card admin-table-panel">
         {!reviews.length ? (
           <p className="admin-table-empty">No reviews match this view. Click <strong>+ Add review</strong> to add your first customer review.</p>
@@ -174,7 +177,7 @@ export function ReviewsWorkspace({
             <table className="catalog-admin-table">
               <thead>
                 <tr>
-                  <th>Customer</th>
+                  <th aria-label="Selection" /><th>Customer</th>
                   <th>Rating</th>
                   <th>Review</th>
                   <th>Status</th>
@@ -187,6 +190,7 @@ export function ReviewsWorkspace({
                   const initials = (review.author_name || "T").slice(0, 1).toUpperCase();
                   return (
                     <tr key={review.id}>
+                      <td><SelectRow id={review.id} name={"review by "+(review.author_name||"customer")}/></td>
                       <td>
                         <div className="admin-team-employee">
                           {review.author_photo ? (
@@ -248,7 +252,7 @@ export function ReviewsWorkspace({
         <div className="admin-table-footer">
           <small>Showing {reviews.length} {reviews.length === 1 ? "review" : "reviews"}</small>
         </div>
-      </section>
+      </section></BulkList>
 
       {isModalOpen && (
         <dialog

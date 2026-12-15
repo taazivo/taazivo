@@ -1,3 +1,4 @@
+import {BulkList, SelectRow, DeleteButton} from "../../BulkDelete";
 import Link from "next/link";
 import {readZones,requireOrders} from "@/lib/orderData";
 import {canManageSettings} from "@/lib/adminPermissions";
@@ -33,20 +34,31 @@ export default async function DeliveryAreas({searchParams}:{searchParams:Promise
       <select name="status" aria-label="Status" defaultValue={filters.status}><option value="">All statuses</option><option value="active">Active</option><option value="off">Disabled</option></select>
       <button className="admin-secondary">Filters</button>
     </form>
+    <details className="admin-card ops-block" open>
+      <summary>Manage zones ({zones.data.length})</summary>
+      <BulkList kind="zone" ids={zones.data.map(z=>z.id)}>
+        {zones.data.map(z=><div className="ops-zone-row" key={z.id}>
+          <SelectRow id={z.id} name={"zone "+z.name}/>
+          <Link href={"/admin/delivery-zones/"+z.id}>{z.name} · {z.rules?.length??0} localities · Edit →</Link>
+          <DeleteButton kind="zone" ids={[z.id]} name={z.name}/>
+        </div>)}
+      </BulkList>
+    </details>
+    <BulkList kind="area" ids={visible.flatMap(({r})=>r.id?[r.id]:[])} key={JSON.stringify(filters)}>
     {pins.map(pin=>{
       const rows=visible.filter(x=>x.r.pin===pin);
       return <details className="admin-card ops-block" key={pin} open={pins.length<5||pin===pins[0]}>
         <summary><b>{pin} • {[...new Set(rows.map(({z})=>z.city+", "+z.state))].join(" / ")}</b> · {rows.length} configured</summary>
-        <div className="catalog-admin-scroll"><table><thead><tr>{["Locality","Delivery zone","Fee","Min. order","Free above","Status",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <div className="catalog-admin-scroll"><table><thead><tr>{["Select","Locality","Delivery zone","Fee","Min. order","Free above","Status",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
         <tbody>{rows.map(({r,z,active})=>{
           const free=r.free_above_paise??z.free_above_paise;
-          return <tr key={r.id??z.id+r.locality}><td>{r.locality||"Locality required"}</td><td>{z.name}</td><td>₹{money((r.fee_paise??z.fee_paise)/100)}</td>
+          return <tr key={r.id??z.id+r.locality}><td>{r.id&&<SelectRow id={r.id} name={r.pin+" "+r.locality}/>}</td><td>{r.locality||"Locality required"}</td><td>{z.name}</td><td>₹{money((r.fee_paise??z.fee_paise)/100)}</td>
             <td>₹{money((r.minimum_paise??z.minimum_paise)/100)}</td><td>{free==null?"—":"₹"+money(free/100)}</td>
-            <td>{active?"Active":"Disabled"}</td><td><Link href={"/admin/delivery-zones/"+z.id+"?pin="+pin}>Edit →</Link></td></tr>;
+            <td>{active?"Active":"Disabled"}</td><td><Link href={"/admin/delivery-zones/"+z.id+"?pin="+pin}>Edit →</Link> {r.id&&<DeleteButton kind="area" ids={[r.id]} name={r.locality+" ("+r.pin+")"}/>}</td></tr>;
         })}</tbody></table></div></details>;
     })}
+    </BulkList>
     {!pins.length&&<p>No localities match these filters.</p>}
-    {zones.data.filter(z=>!z.rules?.length).map(z=><Link className="ops-priority" key={z.id} href={"/admin/delivery-zones/"+z.id}>{z.name} · Configure localities</Link>)}
     <details className="ops-block"><summary>Test an address</summary><DeliveryCoverage/></details>
   </>;
 }

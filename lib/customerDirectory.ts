@@ -27,6 +27,7 @@ const readBuyers = cache(async (auth: OrderAuth, id?: string) => {
   for (let offset = 0; ; offset += size) {
     let query = auth.from("taazivo_orders")
       .select("customer_id,address_snapshot,created_at,status,payment_status,total_paise")
+      .eq("payment_status", "collected")
       .order("created_at", { ascending: false }).order("id")
       .range(offset, offset + size - 1);
     if (id) query = query.eq("customer_id", id);
@@ -46,8 +47,8 @@ export async function directory(auth: OrderAuth, filters: DirectoryFilters, id?:
     p_area:typeof filters.area==="string"?filters.area.slice(0,100):"",
     p_group:filters.group??"", p_page:pageOf(filters.page), p_id:id??null,
   });
-  if (!error) return data as Directory;
-  if (error.code !== "PGRST202" && error.code !== "42883") {
+  if (!error && data?.paid_only === true) return data as Directory;
+  if (error && error.code !== "PGRST202" && error.code !== "42883") {
     console.error("Admin customer directory", error.code);
     return null;
   }

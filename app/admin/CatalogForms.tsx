@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { BulkList, SelectRow, DeleteButton } from "./BulkDelete";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Download, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { catalogSlug, filterCatalogRows } from "@/lib/adminRedesign";
@@ -179,14 +180,17 @@ export function CategoriesTable({categories,products}:{categories:AdminCategory[
       <select aria-label="Parent category" value={parent} onChange={e=>setParent(e.target.value)}><option value="">All categories</option>{categories.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select>
       <select aria-label="Visibility" value={status} onChange={e=>setStatus(e.target.value)}><option value="">Active & inactive</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
     </div>
+    <BulkList kind="category" ids={shown.map(c=>c.id)} key={JSON.stringify([search,parent,status])}>
     <div className="ops-categories">{shown.map(c=>{
       const count=products.filter(p=>p.category_id===c.id||p.taazivo_product_categories.some(a=>a.category_id===c.id)).length;
-      return <Link href={"/admin/categories/"+c.id} className="admin-card" key={c.id}>
+      return <article className="ops-category-card" key={c.id}>
+        <SelectRow id={c.id} name={c.name}/>
+        <Link href={"/admin/categories/"+c.id} className="admin-card">
         {c.image_url&&<img src={c.image_url} alt="" loading="lazy"/>}
         <h2>{c.name}</h2><p>{count} {count===1?"product":"products"}</p><small>{names.get(c.parent_id??"")||categories.filter(a=>a.parent_id===c.id).map(a=>a.name).join(" • ")}</small>
         <div><span className="ops-pill">{c.is_active?"Active":"Inactive"}</span><b>Edit →</b></div>
-      </Link>;
-    })}</div>
+      </Link></article>;
+    })}</div></BulkList>
     {!shown.length&&<p>No categories match your filters.</p>}
   </>;
 }
@@ -482,7 +486,7 @@ export function ProductsTable({ products, categories, prices }: {
     return values.length ? Math.min(...values) : null;
   };
   const sellable=(p:AdminProduct)=>p.is_active&&categories.some(c=>c.id===p.category_id&&c.is_active)&&p.product_variants.some(v=>v.is_active&&prices[v.id]>0&&(v.stock===null||v.stock>=v.minimum_order));
-  const visible = filterCatalogRows(products, { search, category, status }).filter(p=>!available||sellable(p)===(available==="yes")).sort((left, right) =>
+  const visible = filterCatalogRows(products, { search, category, status }).filter(p=>(status==="archived"||!p.archived_at)&&(!available||sellable(p)===(available==="yes"))).sort((left, right) =>
     sort === "price" ? (price(left) ?? Infinity) - (price(right) ?? Infinity) || left.name.localeCompare(right.name)
       : sort === "updated" ? (right.updated_at ?? "").localeCompare(left.updated_at ?? "") : left.name.localeCompare(right.name));
   const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
@@ -501,7 +505,7 @@ export function ProductsTable({ products, categories, prices }: {
   }
   return <>
     <div className="admin-tabbar" role="group" aria-label="Product availability">
-      {[["", "All products"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]].map(([value, label]) =>
+      {[["", "Current products"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]].map(([value, label]) =>
         <button key={label} type="button" aria-pressed={status === value}
           onClick={() => { setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
     </div>
@@ -520,6 +524,12 @@ export function ProductsTable({ products, categories, prices }: {
           </select></label>
         <button className="admin-secondary" type="button" onClick={exportRows}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </div>
+      {selected.length>0 && <div className="ops-bulk">
+        <b>{selected.length} selected</b>
+        {visible.length>shown.length && visible.length<=250 && <button type="button" className="admin-secondary" onClick={()=>setSelected(visible.map(p=>p.id))}>Select all {visible.length} results</button>}
+        {status!=="archived" && <DeleteButton kind="product" ids={selected} disabled={pending} onDone={()=>setSelected([])}/>}
+        <button type="button" className="admin-secondary" onClick={()=>setSelected([])}>Clear selection</button>
+      </div>}
       <input type="hidden" name="kind" value="availability" />
       {selected.map((id) => <input key={id} type="hidden" name="products" value={id} />)}
       <div className="catalog-admin-scroll"><table className="catalog-admin-table">
