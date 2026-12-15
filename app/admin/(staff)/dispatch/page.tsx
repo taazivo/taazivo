@@ -8,7 +8,7 @@ import { isCmsId } from "@/lib/cmsModel";
 import { money } from "@/lib/storefrontCatalog";
 import { DeliveryStopCard } from "@/app/delivery/DeliveryStopCard";
 import { AgentForm } from "../../FulfillmentForms";
-import { PrintSheet } from "../../OrderForms";
+import { DispatchSelection, PrintSheet } from "../../OrderForms";
 import { AdminMetrics } from "../../OperationSummary";
 import "../../../delivery/delivery.css";
 
@@ -54,12 +54,18 @@ export default async function DispatchPage({searchParams}:{searchParams:Promise<
       <p>{stop.delivery_slot} · {orderStatuses[stop.status]} · ₹{money(stop.total_paise/100)} ({stop.payment_status})</p>
     </li>)}</ol>:<>
       <section className="admin-card ops-block catalog-admin-scroll"><h2>Delivery queue</h2>
-        <table className="catalog-admin-table"><thead><tr><th>Order / customer</th><th>Area</th><th>Delivery slot</th><th>Assigned to</th><th>Status</th><th>Stop</th><th>Action</th></tr></thead>
-          <tbody>{rows.map(stop=><tr key={stop.id}><td><Link className="admin-text-link" href={`/admin/orders/${stop.id}`}>{stop.order_number}</Link><small>{stop.address_snapshot.full_name}</small></td>
+        <table className="catalog-admin-table"><thead><tr><th aria-label="Select"/><th>Order / customer</th><th>Area</th><th>Delivery slot</th><th>Assigned to</th><th>Status</th><th>Stop</th><th>Action</th></tr></thead>
+          <tbody>{rows.map(stop=><tr key={stop.id}>
+            <td>{(stop.status==="packed"||stop.status==="ready_for_dispatch")&&
+              <input type="checkbox" name="stops" form="dispatch-selection" aria-label={`Select ${stop.order_number}`}
+                value={[stop.id,stop.status,stop.agent_id].join("|")}/>}</td>
+            <td><Link className="admin-text-link" href={`/admin/orders/${stop.id}`}>{stop.order_number}</Link><small>{stop.address_snapshot.full_name}</small></td>
             <td>{stop.address_snapshot.locality}<small>{stop.zone_name}</small></td><td>{stop.delivery_slot}</td><td>{roster.data.find(a=>a.id===stop.agent_id)?.name??"Unassigned"}</td>
             <td>{needsAttention(stop)?"Needs attention":orderStatuses[stop.status]}</td><td>{stop.delivery_sequence??"—"}</td>
             <td>{!stop.agent_id&&<Link className="admin-text-link" href={`/admin/orders/${stop.id}`}>Assign →</Link>}
               <details><summary>View</summary><DeliveryStopCard stop={stop} office initialRequest={randomUUID()}/></details></td></tr>)}</tbody></table>
+        {rows.some(stop=>stop.status==="packed"||stop.status==="ready_for_dispatch")&&
+          <DispatchSelection day={day} agents={roster.data.filter(a=>a.available)}/>}
         {!rows.length&&<p>No packed or dispatched orders for this selection.</p>}
       </section>
       <section className="admin-card admin-data-status catalog-admin-form"><h2>Delivery agents</h2>

@@ -1,0 +1,1091 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Taazivo • Dashboard V2 review</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f3f6f1;color:#14291e;font:15px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1900px;padding:0 2.5vw 36px}
+header,nav,article,.pair,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding:18px 0;border-bottom:1px solid #cfdbd0}
+header strong{font-size:18px;color:#08573e}
+small,code,footer{color:#52685b}
+nav{margin:20px 0 12px}
+button,select{background:white;color:inherit;border:1px solid #bbcdbf;font:inherit;font-weight:550;min-height:40px;padding:6px 14px;border-radius:7px;cursor:pointer;max-width:100%}
+select{width:min(96vw,440px)}
+button:disabled{cursor:default;opacity:.38}
+button[aria-pressed=true],button:enabled:hover{background:#125b42;border-color:#125b42;color:white}
+h1{font-size:clamp(24px,2vw,36px);line-height:1.2;margin:0 0 4px;letter-spacing:-.03em}
+h2{font-size:15px;margin:0 0 4px;color:#125b42}
+code{font-size:13px;overflow-wrap:anywhere}
+mark{background:#f9ebc4;color:#745117;border-radius:20px;font-size:13px;font-weight:650;padding:5px 12px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;margin:16px 0}
+section,figure{background:white;border:1px solid #d8e2d9;border-radius:10px;overflow:hidden;margin:0}
+section{padding:14px 18px;height:100%}
+figcaption{padding:10px 14px;font-weight:650;border-bottom:1px solid #dee7de}
+img{display:block;width:100%;height:auto}#actual{max-width:100%;width:auto;margin:auto}
+figcaption small{float:right;font-weight:400}
+figure a{cursor:zoom-in}
+.actions{gap:7px}
+.actions button{font-size:13px;min-height:34px}
+footer{font-size:13px}
+@media(max-width:850px){.pair{grid-template-columns:100%}select{width:100%;order:-1}nav{justify-content:space-between}header{gap:6px}}
+</style>
+<header><strong>Taazivo &nbsp; / &nbsp; Dashboard V2 review</strong><small>15 December 2026 &nbsp; · &nbsp; Isolated data &nbsp; · &nbsp; Release withheld</small></header>
+<main>
+<nav aria-label="Select PDF page"><button id="prev">← Previous</button><select aria-label="Page" id="pick"></select><button id="next">Next →</button><small id="count"></small></nav>
+<article><h1 id="heading"></h1><mark id="state"></mark></article>
+<code id="route"></code>
+<div class="pair">
+<section><h2>Visual comparison</h2><div id="visual"></div></section>
+<section><h2>Workflow evidence and open checks</h2><div id="workflow"></div></section>
+</div>
+<div class="actions" id="captures"></div>
+<div class="pair">
+<figure><figcaption>Approved PDF <small id="doc"></small></figcaption><a target="_blank" rel="noopener" id="reference"><img alt="Approved design or requirements page" id="pdf"></a></figure>
+<figure id="live"><figcaption>Chrome <small id="size"></small></figcaption><a target="_blank" rel="noopener" id="screenshot"><img alt="Full page browser capture" id="actual"></a></figure>
+</div>
+</main>
+<footer>Open either image at full resolution. The design notes below each mockup are outside the app. Desktop and phone views use synthetic accounts, simulated sign-in and local PostgreSQL. Screens were captured at different workflow stages. Figures and dates can vary between captures. A screenshot alone does not establish acceptance.</footer>
+<script>
+const pages=[
+ {
+  "key": "D1",
+  "name": "Storefront scope",
+  "route": "/",
+  "ref": "reference/D1.png",
+  "visual": "Scope page. Home and shop use the existing design. No baseline pixel comparison.",
+  "workflow": "Chrome public routes with the local catalog. CMS and public copy unchanged.",
+  "images": [
+   {
+    "file": "screens/40h.png",
+    "size": "1440 × 3247",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/40.png",
+    "size": "1440 × 1799",
+    "label": "Shop"
+   },
+   {
+    "file": "screens/40m.png",
+    "size": "390 × 1912",
+    "label": "Mobile shop"
+   }
+  ]
+ },
+ {
+  "key": "D2",
+  "name": "Overview",
+  "route": "/admin",
+  "ref": "reference/D2.png",
+  "visual": "The dashboard uses live counts and a seven-day receipts chart. Queue totals depend on the selected cycle.",
+  "workflow": "SQL schedule, pricing and receipt checks. Priority links need full role coverage.",
+  "images": [
+   {
+    "file": "screens/2.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/2m.png",
+    "size": "390 × 1484",
+    "label": "Phone"
+   },
+   {
+    "file": "screens/overview-mobile.png",
+    "size": "390 × 1484",
+    "label": "Earlier phone view"
+   }
+  ]
+ },
+ {
+  "key": "D3",
+  "name": "Daily operations",
+  "route": "/admin/fulfillment",
+  "ref": "reference/D3.png",
+  "visual": "Workflow and checklist adapt to role and available work. Scheduling text does not indicate an external scheduler health check.",
+  "workflow": "Cutoff boundary and repeat batch closure tested in SQL. Cron execution remains open.",
+  "images": [
+   {
+    "file": "screens/3.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D4",
+  "name": "Orders",
+  "route": "/admin/orders",
+  "ref": "reference/D4.png",
+  "visual": "Extra Apply control and explicit archive options. Phone table scrolls inside the card.",
+  "workflow": "Order status, ownership and query checks in SQL. Bulk edits and file downloads need browser acceptance.",
+  "images": [
+   {
+    "file": "screens/4.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/4m.png",
+    "size": "390 × 1048",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D5",
+  "name": "Order detail",
+  "route": "/admin/orders/[id]",
+  "ref": "reference/D5.png",
+  "visual": "Existing progress tracker and collapsible operations retained. Fewer timeline entries in the fixture.",
+  "workflow": "Prepaid release and shortage adjustments tested in SQL. Paper output unverified.",
+  "images": [
+   {
+    "file": "screens/5.png",
+    "size": "1440 × 1045",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D6",
+  "name": "Customers",
+  "route": "/admin/customers",
+  "ref": "reference/D6.png",
+  "visual": "Smaller fixture directory. Search and area filters share a toolbar. Export is owner-only and limited to 10,000 rows.",
+  "workflow": "SQL denied unauthorized access and returned registered non-buyers. CSV not downloaded in Chrome.",
+  "images": [
+   {
+    "file": "screens/6.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D7",
+  "name": "Customer profile",
+  "route": "/admin/customers/[id]",
+  "ref": "reference/D7.png",
+  "visual": "Notes are expandable. Address and support blocks resize to fit the account.",
+  "workflow": "Browser created and reloaded a private staff note. SQL denied customer access and checked repeat submission.",
+  "images": [
+   {
+    "file": "screens/7.png",
+    "size": "1440 × 921",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D8",
+  "name": "Products",
+  "route": "/admin/products",
+  "ref": "reference/D8.png",
+  "visual": "The toolbar includes sort and direct CSV export. The status tabs now distinguish Draft and Archived. Wide tables scroll within the phone layout.",
+  "workflow": "Chrome archived, restored to draft and reactivated a synthetic product. SQL blocked unauthorized changes and accidental archive publication. CSV import needs acceptance.",
+  "images": [
+   {
+    "file": "screens/8.png",
+    "size": "1440 × 962",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/8active.png",
+    "size": "1440 × 908",
+    "label": "Active"
+   },
+   {
+    "file": "screens/8archived.png",
+    "size": "1440 × 908",
+    "label": "Archived"
+   },
+   {
+    "file": "screens/8draft.png",
+    "size": "1440 × 908",
+    "label": "Draft"
+   },
+   {
+    "file": "screens/8m.png",
+    "size": "390 × 1406",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D9",
+  "name": "Product details and media",
+  "route": "/admin/products/[id]",
+  "ref": "reference/D9.png",
+  "visual": "Media column uses existing thumbnails and upload controls. Form height depends on optional fields.",
+  "workflow": "Chrome rendered product details. Storage upload, reorder and replacement need a test bucket.",
+  "images": [
+   {
+    "file": "screens/9.png",
+    "size": "1440 × 954",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/9m.png",
+    "size": "390 × 2014",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D10",
+  "name": "Selling packs",
+  "route": "/admin/products/[id]",
+  "ref": "reference/D10.png",
+  "visual": "Existing compact pack editor below the pack table. The preview opens the product.",
+  "workflow": "SQL tested pack quantities and checkout limits. Form create and edit need browser verification.",
+  "images": [
+   {
+    "file": "screens/10.png",
+    "size": "1440 × 1001",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D11",
+  "name": "SEO and preview",
+  "route": "/admin/products/[id]",
+  "ref": "reference/D11.png",
+  "visual": "Search and storefront previews use the saved product. There is no staff basket action.",
+  "workflow": "Chrome showed the saved price. Preview refresh during edits and slug redirects need verification.",
+  "images": [
+   {
+    "file": "screens/11.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D12",
+  "name": "Image picker",
+  "route": "/admin/products/[id], /admin/categories/[id]",
+  "ref": "reference/D12.png",
+  "visual": "Media opens in a dialog. The grid is populated from the local asset library.",
+  "workflow": "Browser opened the picker. Real upload and media reuse permissions remain open.",
+  "images": [
+   {
+    "file": "screens/12.png",
+    "size": "1440 × 954",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D13",
+  "name": "Categories",
+  "route": "/admin/categories",
+  "ref": "reference/D13.png",
+  "visual": "The number and order of cards depend on published categories. A fixture category has no image.",
+  "workflow": "Category filters and membership are tested. Reordering and storefront propagation need browser acceptance.",
+  "images": [
+   {
+    "file": "screens/13.png",
+    "size": "1440 × 1138",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D14",
+  "name": "Category editor",
+  "route": "/admin/categories/[id]",
+  "ref": "reference/D14.png",
+  "visual": "Desktop and mobile banner inputs add vertical height.",
+  "workflow": "Category SQL ran. Banner upload and persistence are unverified.",
+  "images": [
+   {
+    "file": "screens/14.png",
+    "size": "1440 × 999",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D15",
+  "name": "Assigned products",
+  "route": "/admin/categories/[id]",
+  "ref": "reference/D15.png",
+  "visual": "Assignment controls retain the existing table and pagination.",
+  "workflow": "SQL added and removed secondary membership. Browser bulk-save acceptance remains open.",
+  "images": [
+   {
+    "file": "screens/15.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D16",
+  "name": "Daily pricing",
+  "route": "/admin/pricing",
+  "ref": "reference/D16.png",
+  "visual": "Date toolbar remains above the editor. Phone pricing columns scroll.",
+  "workflow": "SQL covers catalog publication. CSV preview, publish and customer refresh are not fully exercised.",
+  "images": [
+   {
+    "file": "screens/16.png",
+    "size": "1440 × 1068",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/16m.png",
+    "size": "390 × 1412",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D17",
+  "name": "Price history",
+  "route": "/admin/pricing/history",
+  "ref": "reference/D17.png",
+  "visual": "Combined pack selector and empty state. The fixture has no history for this selected SKU.",
+  "workflow": "The route rendered. A multi-day series, gaps and downloads need a populated comparison.",
+  "images": [
+   {
+    "file": "screens/17.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D18",
+  "name": "Delivery areas",
+  "route": "/admin/delivery-zones",
+  "ref": "reference/D18.png",
+  "visual": "PIN groups expand inline. The address tester remains below.",
+  "workflow": "SQL checked serviceability, locality identity and capacity. Test all zone overrides on the form.",
+  "images": [
+   {
+    "file": "screens/18.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/18m.png",
+    "size": "390 × 954",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D19",
+  "name": "Add areas",
+  "route": "/admin/delivery-zones/new",
+  "ref": "reference/D19.png",
+  "visual": "Search and manual addition sit inside the left card. Slots and holidays make the right card taller.",
+  "workflow": "Local postal CSV and manual controls rendered. Verify full save and reopening with multiple agents.",
+  "images": [
+   {
+    "file": "screens/19.png",
+    "size": "1440 × 1045",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/19m.png",
+    "size": "390 × 1597",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D20",
+  "name": "Delivery batches",
+  "route": "/admin/delivery-batches, /admin/area-orders",
+  "ref": "reference/D20.png",
+  "visual": "Extra batch management disclosure. Group assignment links to area orders.",
+  "workflow": "SQL checked batches and payment eligibility. Filtered manifest and CSV need independent reconciliation.",
+  "images": [
+   {
+    "file": "screens/20.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D21",
+  "name": "Area demand",
+  "route": "/admin/area-demand",
+  "ref": "reference/D21.png",
+  "visual": "Date inputs replace the example sort menu. Ticket count is distinct by ticket and does not estimate unique customers.",
+  "workflow": "Chrome deferred and reopened an actual fixture request. SQL confirmed that deferral cannot enable service.",
+  "images": [
+   {
+    "file": "screens/21.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/21deferred.png",
+    "size": "1440 × 908",
+    "label": "Deferred"
+   }
+  ]
+ },
+ {
+  "key": "D22",
+  "name": "Procurement",
+  "route": "/admin/procurement",
+  "ref": "reference/D22.png",
+  "visual": "Separate receipt history and supplier forms. No product thumbnails. Covered item count replaces order count.",
+  "workflow": "SQL checked mixed packs, wastage, purchase receipts and duplicate requests. Print output remains open.",
+  "images": [
+   {
+    "file": "screens/22.png",
+    "size": "1440 × 1017",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/22m.png",
+    "size": "390 × 1396",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D23",
+  "name": "Inventory",
+  "route": "/admin/inventory",
+  "ref": "reference/D23.png",
+  "visual": "Inventory shows packs and availability. Movement history has a separate tab. Additional stock columns scroll on phones.",
+  "workflow": "Chrome filtered stock by name and availability. SQL checked physical movements and duplicate protection.",
+  "images": [
+   {
+    "file": "screens/23.png",
+    "size": "1440 × 1179",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/23m.png",
+    "size": "390 × 1753",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D24",
+  "name": "Packing",
+  "route": "/admin/packing",
+  "ref": "reference/D24.png",
+  "visual": "Packing progress is expressed in packs. Slips are print-only.",
+  "workflow": "Browser checked the ready filter. SQL checked checklist and release restrictions.",
+  "images": [
+   {
+    "file": "screens/24.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/24m.png",
+    "size": "390 × 862",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D25",
+  "name": "Pack order",
+  "route": "/admin/packing?order=[id]",
+  "ref": "reference/D25.png",
+  "visual": "Editable quantity and quality inputs replace the static line labels. Mobile fields stack. Approval appears only for a shortage.",
+  "workflow": "SQL denied self-approval and duplicate completion and checked the adjusted amount. Label printing remains open.",
+  "images": [
+   {
+    "file": "screens/25.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/25m.png",
+    "size": "390 × 1077",
+    "label": "Packing"
+   }
+  ]
+ },
+ {
+  "key": "D26",
+  "name": "Dispatch",
+  "route": "/admin/dispatch?day=[date]",
+  "ref": "reference/D26.png",
+  "visual": "Extra agent management below the queue. Selection exposes assignment and release together. Stop details expand in the table.",
+  "workflow": "Chrome assigned a selected stop and checked the required action. SQL checked stale selections, release, delivery failure, rescheduling and access. Multi-stop browser and print checks remain.",
+  "images": [
+   {
+    "file": "screens/26.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/26assigned.png",
+    "size": "1440 × 908",
+    "label": "After dispatch update"
+   },
+   {
+    "file": "screens/26m.png",
+    "size": "390 × 1235",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D27",
+  "name": "Payments",
+  "route": "/admin/payments",
+  "ref": "reference/D27.png",
+  "visual": "Separate payment queues and ledger. Pre-order sessions use customer and checkout identifiers until verification.",
+  "workflow": "Verified blank bank inputs, stored flags and review queue. Real statement matching requires owner acceptance.",
+  "images": [
+   {
+    "file": "screens/27.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/27m.png",
+    "size": "390 × 966",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D28",
+  "name": "Verify payment",
+  "route": "/admin/payments?session=[id]",
+  "ref": "reference/D28.png",
+  "visual": "The issue form replaces the optional screenshot section. Evidence uses the saved merchant and claim.",
+  "workflow": "Chrome rejected a mismatch. Recording the correct ₹39 test credit created an order and redirected its customer. No real bank interaction.",
+  "images": [
+   {
+    "file": "screens/28.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/28m.png",
+    "size": "390 × 1495",
+    "label": "Phone"
+   },
+   {
+    "file": "screens/40confirmed.png",
+    "size": "1440 × 1365",
+    "label": "Confirmed order"
+   }
+  ]
+ },
+ {
+  "key": "D29",
+  "name": "Refunds",
+  "route": "/admin/payments?view=refunds",
+  "ref": "reference/D29.png",
+  "visual": "Approval and issue forms appear in sequence. A separate screenshot records the approved state.",
+  "workflow": "Chrome approved a synthetic adjustment and refused the wrong issue amount. SQL tested full, partial and late refunds.",
+  "images": [
+   {
+    "file": "screens/29.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/29approved.png",
+    "size": "1440 × 908",
+    "label": "Approved"
+   }
+  ]
+ },
+ {
+  "key": "D30",
+  "name": "Reports",
+  "route": "/admin/reports",
+  "ref": "reference/D30.png",
+  "visual": "Additional report tabs and range controls remain. The summary is longer than the reference.",
+  "workflow": "Chrome opened expenses. SQL checked ledger totals. Full historical reconciliation and export are open.",
+  "images": [
+   {
+    "file": "screens/30.png",
+    "size": "1440 × 1419",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/30m.png",
+    "size": "390 × 2138",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D31",
+  "name": "Support",
+  "route": "/admin/support, /admin/support/[id]",
+  "ref": "reference/D31.png",
+  "visual": "Assignment and response are on a separate thread. Staff creation from the inbox is missing.",
+  "workflow": "Chrome showed a waitlist ticket. SQL tested public and internal messages, ticket updates and access.",
+  "images": [
+   {
+    "file": "screens/31.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D32",
+  "name": "Reviews",
+  "route": "/admin/reviews",
+  "ref": "reference/D32.png",
+  "visual": "The unpopulated review directory shows its empty state. There is no fabricated social proof.",
+  "workflow": "SQL tested publishing and private reviews. Check real images, search and moderation from the browser.",
+  "images": [
+   {
+    "file": "screens/32.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D33",
+  "name": "Review editor",
+  "route": "/admin/reviews",
+  "ref": "reference/D33.png",
+  "visual": "The two-column editor is a dialog. The photo picker and live preview share the right panel.",
+  "workflow": "Chrome checked preview, required consent and default draft. SQL checked provenance and unpublished state. No photos uploaded.",
+  "images": [
+   {
+    "file": "screens/33.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/33m.png",
+    "size": "390 × 844",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D34",
+  "name": "Team",
+  "route": "/admin/team",
+  "ref": "reference/D34.png",
+  "visual": "Template management and activity remain on staff detail screens. Invitation resend needs integration testing.",
+  "workflow": "Browser searched the roster. SQL tested activation, role changes, denial and suspension.",
+  "images": [
+   {
+    "file": "screens/34.png",
+    "size": "1440 × 947",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D35",
+  "name": "Add member",
+  "route": "/admin/team/new",
+  "ref": "reference/D35.png",
+  "visual": "Custom access adds management modules to a role. The PDF separates View and Manage and sensitive grants. That matrix remains incomplete.",
+  "workflow": "Chrome selected the field template and checked required inputs. SQL enforced modules and denied elevation. Email was not sent.",
+  "images": [
+   {
+    "file": "screens/35.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/35field.png",
+    "size": "1440 × 908",
+    "label": "Field template"
+   },
+   {
+    "file": "screens/35m.png",
+    "size": "390 × 1448",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D36",
+  "name": "Team tasks",
+  "route": "/admin/team/tasks",
+  "ref": "reference/D36.png",
+  "visual": "Creation opens a dialog. Extra Today and Upcoming views remain. Task status stacks on phones.",
+  "workflow": "Browser checked pending and completed filters. SQL tested assignment, task activity and authorization.",
+  "images": [
+   {
+    "file": "screens/36.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/36m.png",
+    "size": "390 × 971",
+    "label": "Tasks"
+   }
+  ]
+ },
+ {
+  "key": "D37",
+  "name": "Business settings",
+  "route": "/admin/settings",
+  "ref": "reference/D37.png",
+  "visual": "Contact fields and grace are editable. Configuration includes links and settings history. Notification preferences remain incomplete.",
+  "workflow": "SQL checked version conflicts and invalid contact rollback. Live email and public policy alignment are open.",
+  "images": [
+   {
+    "file": "screens/37.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/37m.png",
+    "size": "390 × 1265",
+    "label": "Phone"
+   }
+  ]
+ },
+ {
+  "key": "D38",
+  "name": "Payment methods",
+  "route": "/admin/payments?view=methods",
+  "ref": "reference/D38.png",
+  "visual": "Saved destination and method summary replace an interactive QR example. Static fallback and separate attempt lifetime settings are absent.",
+  "workflow": "SQL tested simulated recent-password claims. Actual reauthentication and payment apps remain unverified.",
+  "images": [
+   {
+    "file": "screens/38.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   }
+  ]
+ },
+ {
+  "key": "D39",
+  "name": "Field work",
+  "route": "/delivery, /admin, /admin/packing?order=[id], /admin/team/tasks",
+  "ref": "reference/D39.png",
+  "visual": "Three real mobile routes correspond to the reference montage. Open My work and the packing checklist from the alternate captures.",
+  "workflow": "Field account opened assigned work in Chrome. SQL checked isolation, release and retry. Real device acceptance remains open.",
+  "images": [
+   {
+    "file": "screens/39.png",
+    "size": "390 × 844",
+    "label": "Mobile delivery"
+   },
+   {
+    "file": "screens/39work.png",
+    "size": "390 × 844",
+    "label": "My work"
+   },
+   {
+    "file": "screens/25m.png",
+    "size": "390 × 1077",
+    "label": "Packing"
+   },
+   {
+    "file": "screens/36m.png",
+    "size": "390 × 971",
+    "label": "Tasks"
+   }
+  ]
+ },
+ {
+  "key": "D40",
+  "name": "Website connections",
+  "route": "/, /shop, /categories, /price-tracker, /checkout/pay/[id], /account/orders/[id]",
+  "ref": "reference/D40.png",
+  "visual": "Integration reference. Shop, home, categories, tracker and checkout captured separately. Fixed mobile navigation is visible in full-page captures.",
+  "workflow": "Chrome checked the catalog, QR, claim, customer adjustment and redirect to the confirmed order. Authentication, device handoff, full checkout and SEO still need acceptance.",
+  "images": [
+   {
+    "file": "screens/40.png",
+    "size": "1440 × 1799",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/40c.png",
+    "size": "1440 × 2379",
+    "label": "Categories"
+   },
+   {
+    "file": "screens/40confirmed.png",
+    "size": "1440 × 1365",
+    "label": "Confirmed order"
+   },
+   {
+    "file": "screens/40h.png",
+    "size": "1440 × 3247",
+    "label": "Home"
+   },
+   {
+    "file": "screens/40m.png",
+    "size": "390 × 1912",
+    "label": "Mobile shop"
+   },
+   {
+    "file": "screens/40order.png",
+    "size": "390 × 1664",
+    "label": "Customer adjustment"
+   },
+   {
+    "file": "screens/40p.png",
+    "size": "1440 × 3773",
+    "label": "Price tracker"
+   },
+   {
+    "file": "screens/40pay.png",
+    "size": "390 × 1396",
+    "label": "Claim received"
+   },
+   {
+    "file": "screens/40qr.png",
+    "size": "390 × 2049",
+    "label": "Pay by QR"
+   }
+  ]
+ },
+ {
+  "key": "D41",
+  "name": "Launch gates",
+  "route": "Release review",
+  "ref": "reference/D41.png",
+  "visual": "Release checklist. No dedicated implementation screen is expected.",
+  "workflow": "No hosted migration, production deployment or linked isolated preview. See verification log for launch gates.",
+  "images": []
+ },
+ {
+  "key": "I1",
+  "name": "Scope",
+  "route": "/, /admin",
+  "ref": "reference/I1.png",
+  "visual": "The storefront and CMS source comparison excludes checkout and customer order changes.",
+  "workflow": "The home, shop and category routes rendered. CMS SQL tests passed. Public visual baseline checks are still open.",
+  "images": [
+   {
+    "file": "screens/40h.png",
+    "size": "1440 × 3247",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/40.png",
+    "size": "1440 × 1799",
+    "label": "Shop"
+   },
+   {
+    "file": "screens/40m.png",
+    "size": "390 × 1912",
+    "label": "Mobile shop"
+   }
+  ]
+ },
+ {
+  "key": "I2",
+  "name": "Shopping",
+  "route": "/shop, /categories, /products/[slug], /price-tracker",
+  "ref": "reference/I2.png",
+  "visual": "The existing shop, category browser and price tracker remain in place.",
+  "workflow": "Chrome loaded products. Category and price SQL passed. Check real media, search, favorites, price propagation and basket behavior in staging.",
+  "images": [
+   {
+    "file": "screens/40.png",
+    "size": "1440 × 1799",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/40m.png",
+    "size": "390 × 1912",
+    "label": "Mobile shop"
+   },
+   {
+    "file": "screens/40c.png",
+    "size": "1440 × 2379",
+    "label": "Categories"
+   },
+   {
+    "file": "screens/40p.png",
+    "size": "1440 × 3773",
+    "label": "Price tracker"
+   },
+   {
+    "file": "screens/16.png",
+    "size": "1440 × 1068",
+    "label": "Screen 16"
+   }
+  ]
+ },
+ {
+  "key": "I3",
+  "name": "Accounts and orders",
+  "route": "/account, /checkout",
+  "ref": "reference/I3.png",
+  "visual": "Customer checkout and order pages retain the public shell.",
+  "workflow": "The test started with a database checkout session. Chrome confirmed a claim, refund status and order redirect. Verify signup, recovery, addresses, live cart and replacement flow.",
+  "images": [
+   {
+    "file": "screens/40confirmed.png",
+    "size": "1440 × 1365",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/40pay.png",
+    "size": "390 × 1396",
+    "label": "Claim received"
+   },
+   {
+    "file": "screens/40order.png",
+    "size": "390 × 1664",
+    "label": "Customer adjustment"
+   }
+  ]
+ },
+ {
+  "key": "I4",
+  "name": "Locality and prepaid",
+  "route": "/checkout/pay/[id], /admin/delivery-zones",
+  "ref": "reference/I4.png",
+  "visual": "Exact-amount payment and locality selection share the existing checkout.",
+  "workflow": "SQL checked unsupported areas, cutoff and mismatches. Chrome checked QR availability and reference entry. Test QR scanning and app handoff on devices.",
+  "images": [
+   {
+    "file": "screens/40qr.png",
+    "size": "390 × 2049",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/18.png",
+    "size": "1440 × 908",
+    "label": "Screen 18"
+   },
+   {
+    "file": "screens/19.png",
+    "size": "1440 × 1045",
+    "label": "Screen 19"
+   },
+   {
+    "file": "screens/21.png",
+    "size": "1440 × 908",
+    "label": "Screen 21"
+   },
+   {
+    "file": "screens/27.png",
+    "size": "1440 × 908",
+    "label": "Screen 27"
+   },
+   {
+    "file": "screens/28.png",
+    "size": "1440 × 908",
+    "label": "Screen 28"
+   }
+  ]
+ },
+ {
+  "key": "I5",
+  "name": "Operations and access",
+  "route": "/admin/fulfillment, /admin/team",
+  "ref": "reference/I5.png",
+  "visual": "Dashboard and field routes were checked separately.",
+  "workflow": "SQL exercised the order journey and role restrictions. Check actual email invitation, role matrix, cross-user browser journey, stock reconciliation and printing.",
+  "images": [
+   {
+    "file": "screens/3.png",
+    "size": "1440 × 908",
+    "label": "Main capture"
+   },
+   {
+    "file": "screens/22.png",
+    "size": "1440 × 1017",
+    "label": "Screen 22"
+   },
+   {
+    "file": "screens/23.png",
+    "size": "1440 × 1179",
+    "label": "Screen 23"
+   },
+   {
+    "file": "screens/24.png",
+    "size": "1440 × 908",
+    "label": "Screen 24"
+   },
+   {
+    "file": "screens/25.png",
+    "size": "1440 × 908",
+    "label": "Screen 25"
+   },
+   {
+    "file": "screens/26.png",
+    "size": "1440 × 908",
+    "label": "Screen 26"
+   },
+   {
+    "file": "screens/35.png",
+    "size": "1440 × 908",
+    "label": "Screen 35"
+   },
+   {
+    "file": "screens/39.png",
+    "size": "390 × 844",
+    "label": "Screen 39"
+   }
+  ]
+ },
+ {
+  "key": "I6",
+  "name": "Launch tests",
+  "route": "/admin, /checkout",
+  "ref": "reference/I6.png",
+  "visual": "Launch review only. There is no dedicated app screen.",
+  "workflow": "Withheld pending isolated Supabase, safe preview, complete acceptance, recovery checks and owner approval.",
+  "images": []
+ }
+];
+const get=id=>document.getElementById(id);
+const fields=['route','visual','workflow'];
+const pick=get('pick');
+pages.forEach(row=>pick.add(new Option(row.key+'  ·  '+row.name,row.key)));
+const navigate=key=>location.hash=key;
+pick.onchange=()=>navigate(pick.value);
+function render(){
+ const n=pages.findIndex(r=>r.key===location.hash.slice(1));
+ const i=n<0?1:n, row=pages[i];
+ pick.value=row.key;
+ get('prev').disabled=i===0;
+ get('next').disabled=i===pages.length-1;
+ get('prev').onclick=()=>navigate(pages[i-1].key);
+ get('next').onclick=()=>navigate(pages[i+1].key);
+ get('count').textContent=(i+1)+' of '+pages.length;
+ get('heading').textContent=row.name;
+ get('state').textContent=row.images.length?'Partial verification':'Release gate';
+ get('doc').textContent=(row.key[0]==='D'?'Operations V2':'Integration companion')+'  ·  p. '+row.key.slice(1);
+ fields.forEach(k=>get(k).textContent=row[k]);
+ get('reference').href=get('pdf').src=row.ref;
+ const strip=get('captures');
+ strip.replaceChildren();
+ get('live').hidden=!row.images.length;
+ function show(j){
+  const shot=row.images[j];
+  get('screenshot').href=get('actual').src=shot.file;
+  get('size').textContent=shot.size+' px';
+  Array.from(strip.children).forEach((b,index)=>b.setAttribute('aria-pressed',String(j===index)));
+ }
+ if(row.images.length>1) row.images.forEach((shot,j)=>{
+  const btn=document.createElement('button');
+  btn.textContent=shot.label;
+  btn.onclick=()=>show(j);
+  strip.append(btn);
+ });
+ if(row.images.length)show(0);
+}
+window.addEventListener('hashchange',render);
+render();
+</script>
+</html>

@@ -396,7 +396,8 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
           </section>
           <section className="admin-card catalog-admin-form admin-product-visibility">
             <h2>Visibility</h2>
-            <Check name="is_active" label="Active in storefront" checked={product?.is_active} />
+            {product?.archived_at ? <p>Archived. Restore from <Link href="/admin/products">Products</Link> to publish.</p> :
+              <Check name="is_active" label="Active in storefront" checked={product?.is_active} />}
             <Check name="is_seasonal" label="Seasonal" checked={product?.is_seasonal} />
             <Check name="featured" label="Featured on homepage" checked={product?.featured} />
           </section>
@@ -473,6 +474,7 @@ export function ProductsTable({ products, categories, prices }: {
   const [sort, setSort] = useState("name");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => { if (state.success) setSelected([]); }, [state]);
   const pageSize = 5;
   const categoryMap = new Map(categories.map(({ id, name, slug }) => [id, { name, slug }]));
   const price = (product: AdminProduct) => {
@@ -499,7 +501,7 @@ export function ProductsTable({ products, categories, prices }: {
   }
   return <>
     <div className="admin-tabbar" role="group" aria-label="Product availability">
-      {[["", "All products"], ["active", "Active"], ["inactive", "Inactive"]] .map(([value, label]) =>
+      {[["", "All products"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]].map(([value, label]) =>
         <button key={label} type="button" aria-pressed={status === value}
           onClick={() => { setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
     </div>
@@ -533,7 +535,7 @@ export function ProductsTable({ products, categories, prices }: {
             <td>{categoryMap.get(product.category_id)?.name ?? "—"}</td><td>{product.product_variants.length}</td>
             <td>{currentPrice === null ? "—" : formatter.format(currentPrice / 100)}</td>
             <td>{sellable(product)?"Available":"Unavailable"}</td>
-            <td><span className="admin-status-pill" data-active={product.is_active}>{product.is_active ? "Active" : "Inactive"}</span></td>
+            <td><span className="admin-status-pill" data-active={product.is_active}>{product.archived_at ? "Archived" : product.is_active ? "Active" : "Draft"}</span></td>
             <td><Link href={`/admin/products/${product.id}`} aria-label={`Edit ${product.name}`}>Edit</Link></td>
           </tr>;
         })}</tbody>
@@ -549,8 +551,8 @@ export function ProductsTable({ products, categories, prices }: {
       </div>
       {selected.length > 0 && <div className="catalog-admin-toolbar admin-table-toolbar">
         <b>{selected.length} selected</b>
-        <label>Set availability<select name="availability"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
-        <button className="admin-primary" disabled={pending}>Apply availability</button>
+        <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
+        <button className="admin-primary" disabled={pending}>Apply status</button>
         <button className="admin-secondary" type="button" onClick={() => setSelected([])}>Clear selection</button>
       </div>}
       <Notice state={state} />

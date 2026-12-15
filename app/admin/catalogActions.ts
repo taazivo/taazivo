@@ -115,7 +115,12 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
     if (kind === "availability") {
       const ids = [...new Set(form.getAll("products"))];
       if (!ids.length || ids.some((id) => !isCmsId(id))) return { error: "Select at least one product." };
-      entries = ids.map((id) => ({ id, availability_only: true, is_active: value(form, "availability") === "active" }));
+      const status = value(form, "availability");
+      if (!["draft","active","archived"].includes(status)) return { error: "Select a product status." };
+      const result = await auth.rpc("taazivo_product_status", { p_ids: ids, p_status: status });
+      if (result.error) return { error: errorMessage(result.error) };
+      refreshCatalog();
+      return { success: `Updated ${result.data} ${result.data === 1 ? "product" : "products"}.` };
     } else if (kind === "csv") {
       const file = form.get("csv");
       if (!(file instanceof File) || !file.size || file.size > 256_000) return { error: "Choose a CSV up to 256 KB." };

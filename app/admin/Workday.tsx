@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarDays, ChartNoAxesCombined, ClipboardList, Truck, Wallet } from "lucide-react";
-import { requireAdmin, readBusinessSettings, readCatalogOverview } from "@/lib/adminData";
+import { readPaymentQueue,requireAdmin, readBusinessSettings, readCatalogOverview } from "@/lib/adminData";
 import { canManageFinance, canManageProcurement } from "@/lib/adminPermissions";
 import { readScheduledOperations } from "@/lib/adminOperations";
 import { nextOrderCutoff } from "@/lib/adminTime";
@@ -24,8 +24,8 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
   const delivery = date(Date.parse(next),{day:"numeric",month:"short"});
   const finance = canManageFinance(role);
   const [scheduled, current, catalog, payments, receipts, buying] = await Promise.all([
-    readScheduledOperations(auth,next), readScheduledOperations(auth,today), readCatalogOverview(auth,role),
-    finance ? auth.rpc("taazivo_pending_checkouts") : null,
+    readScheduledOperations(auth,next), readScheduledOperations(auth,today), readCatalogOverview(auth,role,modules),
+    finance ? readPaymentQueue(auth) : null,
     finance && !daily ? auth.rpc("taazivo_finance_report",{p_from:businessDay(new Date(now-6*dayMs)),p_to:today,p_period:"day"}) : null,
     canManageProcurement(role,modules) ? auth.rpc("taazivo_procurement",{p_day:next,p_zone:null}) : null
   ]);
@@ -41,7 +41,7 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
   const purchase = "/admin/procurement?day="+next;
   const packing = "/admin/packing?day="+next;
   const assigned = "/admin/area-orders?delivery="+next;
-  const review = {label:daily?"Payment holds":"Payment review",value:reviews,description:daily?"Not in procurement":"Needs bank verification",href:"/admin/payments?tab=review",Icon:Wallet};
+  const review = {label:daily?"Payment holds":"Payment review",value:reviews,description:daily?"Not in procurement":"Needs bank verification",href:"/admin/payments?view=verify",Icon:Wallet};
   const pending = reviews == null ? "Unavailable" : reviews+" pending";
   const tasks = [
     ...(finance?[{label:"Verify submitted payments",status:pending,owner:"Owner",due:"Before cutoff",href:review.href,action:"Review",Icon:Wallet}]:[]),
@@ -60,7 +60,7 @@ export async function Workday({ daily=false, requested }: { daily?: boolean; req
     <AdminMetrics metrics={daily?[
       {label:"Next delivery",value:delivery,description:"Delivery date",href:batch,Icon:CalendarDays},
       ...(finance?[review]:[]),
-      ...(buying?[{label:"Purchase items",value:buying.data?.length,description:"Closed batches",href:purchase,Icon:ClipboardList}]:[]),
+      ...(buying?[{label:"Purchase items",value:buying.data?.filter((row:{purchase_required:number})=>row.purchase_required>0).length,description:"Closed batches",href:purchase,Icon:ClipboardList}]:[]),
       {label:"Packing ready",value:scheduled.readyToPack,description:"Paid orders only",href:packing}
     ]:[
       ...(finance?[review]:[]),

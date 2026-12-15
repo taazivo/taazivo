@@ -123,3 +123,32 @@ export async function deferRequests(ids:string[],defer:boolean,_:import("@/lib/p
   revalidatePath("/admin/area-demand");
   return {message:defer?"Deferred.":"Reopened."};
 }
+
+export async function addCustomerNote(customer:string,_:import("@/lib/phase6").ActionState,form:FormData):Promise<import("@/lib/phase6").ActionState>{
+  const auth=await orderActionAccess();
+  const request=get(form,"request"),body=get(form,"body");
+  if(!auth||!isCmsId(customer)||!isCmsId(request)||!body||body.length>1200)return {error:"Check customer and note."};
+  const {error}=await auth.rpc("taazivo_add_customer_note",{p_customer:customer,p_request:request,p_body:body});
+  if(error)return {error:"Could not save this note."};
+  revalidatePath("/admin/customers/"+customer);
+  return {message:"Internal note saved."};
+}
+
+export async function dispatchSelection(_:State,form:FormData):Promise<State> {
+  const auth=await orderActionAccess();
+  if(!auth)return {error:"Order management access required."};
+  const day=isoDay(get(form,"day"));
+  const agent=get(form,"agent_id");
+  const release=get(form,"release")==="yes";
+  const rows=form.getAll("stops").map(value=>{
+    const [id,status,assigned]=String(value).split("|");
+    return {id,status,agent_id:assigned||null};
+  });
+  if(!day||(!agent&&!release)||(agent&&!isCmsId(agent)))return {error:"Choose a delivery agent or release the selected orders."};
+  if(!rows.length||rows.length>100||rows.some(row=>!isCmsId(row.id)||!["packed","ready_for_dispatch"].includes(row.status)||
+    (row.agent_id&&!isCmsId(row.agent_id))))return {error:"Select between 1 and 100 packed orders."};
+  const {data,error}=await auth.rpc("taazivo_dispatch_selection",{p_day:day,p_rows:rows,p_agent:agent||null,p_release:release});
+  if(error)return {error:rpcError(error)};
+  refreshOrders();
+  return {success:`Updated ${data} ${data===1?"order":"orders"}.`};
+}

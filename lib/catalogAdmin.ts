@@ -17,6 +17,7 @@ export type AdminProduct = {
   id: string; slug: string; name: string; display_name: string | null; hindi_name: string | null; aliases: string;
   category_id: string; subcategory: string | null; description: string | null; is_seasonal: boolean;
   is_active: boolean; featured: boolean; popular_rank: number | null; seo_title: string | null; meta_description: string | null;
+  archived_at?: string | null;
   updated_at?: string;
   product_variants: AdminPack[]; product_images: { image_url: string; sort_order: number; is_primary: boolean; alt_text?: string | null }[];
   taazivo_product_categories: { category_id: string }[];

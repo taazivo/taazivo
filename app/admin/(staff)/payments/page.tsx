@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/adminData";
+import { requireAdmin,readPaymentQueue } from "@/lib/adminData";
 import { canManageFinance } from "@/lib/adminPermissions";
 import { indiaDateTime } from "@/lib/adminTime";
 import { asRupees } from "@/lib/phase6";
@@ -73,7 +73,7 @@ export default async function Payments({
     error ? null : auth.rpc("taazivo_payment_workspace", { p_from: from, p_to: to, p_order: order || null }),
     auth.rpc("taazivo_merchant_upi"),
     auth.rpc("taazivo_pending_prepayments"),
-    auth.rpc("taazivo_pending_checkouts"),
+    readPaymentQueue(auth),
   ]);
   const merchant = merchantResult.data;
   const pending = (queue.data ?? []) as {
@@ -84,18 +84,7 @@ export default async function Payments({
     expires_at: string;
     late: boolean;
   }[];
-  const pendingSessions = (sessionQueue.data ?? []) as {
-    session_id: string;
-    customer_name: string;
-    customer_phone: string;
-    delivery_date: string;
-    total_paise: number;
-    expires_at: string;
-    status: string;
-    customer_utr: string;
-    created_at: string;
-    claimed_paid_at: string | null;
-  }[];
+  const pendingSessions=sessionQueue.data??[];
   const orders = (result?.data ?? []) as PaymentOrder[];
   const view = query.view ?? "verify";
   const tabs = (

@@ -17,7 +17,8 @@ export function filterCatalogRows(products: AdminProduct[], filters: { search: s
       ...product.product_variants.map(({ sku }) => sku)].some((field) => field?.toLowerCase().includes(term));
     const matchesCategory = !filters.category || product.category_id === filters.category
       || product.taazivo_product_categories.some(({ category_id }) => category_id === filters.category);
-    const matchesStatus = !filters.status || product.is_active === (filters.status === "active");
+    const state = product.archived_at ? "archived" : product.is_active ? "active" : "draft";
+    const matchesStatus = !filters.status || (filters.status === "inactive" ? !product.is_active : filters.status === state);
     return matchesSearch && matchesCategory && matchesStatus;
   });
 }

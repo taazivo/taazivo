@@ -24,3 +24,12 @@ test("catalog filters combine search, primary and additional category, and avail
   assert.deepEqual(filterCatalogRows(rows, { search: " tom-1 ", category: "sale", status: "active" }).map(p => p.id), ["1"]);
   assert.deepEqual(filterCatalogRows(rows, { search: "", category: "veg", status: "inactive" }).map(p => p.id), ["2"]);
 });
+
+test("drafts and archived products have separate filters", () => {
+  const rows = ["active","draft","archived"].map(id => ({
+    id, name:id, is_active:id==="active", archived_at:id==="archived" ? "2026-12-15" : null, product_variants:[]
+  }));
+  for(const status of ["active","draft","archived"]) {
+    assert.deepEqual(filterCatalogRows(rows,{search:"",category:"",status}).map(p=>p.id),[status]);
+  }
+});

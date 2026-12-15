@@ -56,9 +56,23 @@ export const readBusinessSettings = cache(async (auth: AuthClient) => {
   return error ? null : data;
 });
 
-export async function readCatalogOverview(auth: AuthClient, role: AdminRole): Promise<CatalogOverview | null> {
-  if (!canReadCatalog(role)) return null;
+export async function readCatalogOverview(auth: AuthClient, role: AdminRole,modules:string[]=[]): Promise<CatalogOverview | null> {
+  if (!canReadCatalog(role,modules)) return null;
   const { data, error } = await auth.rpc("taazivo_catalog_overview");
   if (error || !data) return null;
   return data as CatalogOverview;
+}
+
+export type PaymentClaim = {
+  session_id:string;customer_name:string;customer_phone:string;delivery_date:string;total_paise:number;
+  expires_at:string;status:string;customer_utr:string;created_at:string;claimed_paid_at:string|null;
+};
+export async function readPaymentQueue(auth: AuthClient) {
+  const rows:PaymentClaim[]=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await auth.rpc("taazivo_pending_checkouts").range(offset,offset+499);
+    if(error||!Array.isArray(data))return {data:null,error:error??new Error("Payment queue unavailable")};
+    rows.push(...data as PaymentClaim[]);
+    if(data.length<500)return {data:rows,error:null};
+  }
 }

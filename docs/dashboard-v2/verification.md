@@ -1,6 +1,57 @@
-# Dashboard V2 verification log
+# Dashboard V2 verification and release review
 
-Baseline e3fb6be is saved in checkpoint/pre-dashboard-v2-e3fb6be. Local work is on dashboard-v2-implementation. No hosted migrations or deployments were run.
+**Release withheld on 15 December 2026.** The branch has a working local implementation with partial acceptance across the two specifications. Exact visual parity, hosted integrations and the complete browser journey remain unverified. No merge, push, Vercel deployment, paid integration or production database operation took place.
+
+[Compare all 47 PDF pages](comparison.html) · [Acceptance checklist](checklist.md) · [Chrome captures](screens/) · [Test inventory](tests.md)
+
+## Latest regression results
+
+|Check|Result|Scope|
+|---|---|---|
+|Isolated PostgreSQL|15 of 15 SQL suites passed|Fresh PGlite database, simulated identities and storage tables. 39 of 40 migration files ran, including all 11 additions. Excludes the scheduler installer and pgcrypto installation.|
+|Node|6 of 6 tests passed|Navigation, slugs, catalog selection, UPI amount and cart retention. Node warned about automatic module detection.|
+|Chrome|36 checks passed across three runs|Real Next.js pages and actions, simulated sessions and limited PostgREST adapter with PostgreSQL. Runs used separate fixtures.|
+|TypeScript and build|Passed|TypeScript with no emit. Optimized Next.js build in an isolated copy with cached font responses and test URLs. Nine CMS content warnings occurred during prerender. Live CMS content was unavailable in the fixture.|
+|Visual review|Partial|75 full-page browser captures. All 47 comparison entries and 122 distinct images opened in Chrome. Individual observations are in the comparison. The approval gate remains open on each screen.|
+|Source checks|Passed|Git whitespace check, no changed CMS or storefront presentation files. Checkout, customer order status and the delivery workspace have functional UI changes.|
+
+## Phase 6 · storefront and regression
+
+The public home, shop, category directory and price tracker rendered using the test catalog. The customer opened a database-created checkout session. Chrome checked the ₹39 UPI amount, QR image and save link, rejected an invalid reference and submitted a claim. The payment buttons disappeared. The owner recorded matching synthetic bank evidence and Chrome redirected the customer to their new confirmed order. On a separate packed order the buyer saw a ₹21 outstanding adjustment against ₹81 collected and ₹60 net. No money moved. See [QR](screens/40qr.png), [claim](screens/40pay.png), [verification](screens/28.png), [order](screens/40confirmed.png) and [adjustment](screens/40order.png).
+
+The final pass added private, audited staff notes, paid-only workday counts, queue paging, preserved secondary agents during edits and checks against references from late credits. Field staff opened My work and assigned deliveries and were denied the payments route. A populated demand request was deferred and reopened. An approved refund remained unpaid and the wrong issue amount was refused. The final dispatch queue now accepts multiple selections. Database checks reject missing and stale rows and field-user bulk actions. Chrome changed the agent and submitted release for a single already-ready order. SQL separately verified the packed-to-ready transition.
+
+Existing inactive products appear as drafts without changing their visibility. Archive status is separate and reversible. Chrome exercised archive, draft and active transitions on the same synthetic product and checked the stored state and filtered list. Direct publication of an archived product through the old editor path is blocked. Bulk selection is required to restore an archive. A CSV import that tries to activate an archived item must be corrected before it can succeed.
+
+## Resolved defects
+
+- Enforced the 10 PM IST boundary separately from the bank review grace period. Corrected the former 9:45 PM cutoff.
+- Excluded unverified orders from operational counts and release. Kept verified orders eligible after an approved shortage. Removed collection actions from delivery.
+- Blocked replacement of submitted references, duplicate payments and mismatched refund amounts. Preserved changed cart lines after a claim.
+- Fixed chart hydration, product image sizing, the blank saved-product preview, inventory page length and mobile packing inputs.
+- Included registered non-buyers in the directory and excluded staff-only accounts. Restricted note access and checked duplicate submissions.
+- Replaced the old 100-row payment query limit with batched reads. Included other assigned agents when saving a zone.
+
+## Open implementation and launch risks
+
+1. D35 still combines read and write permissions for several modules. The owner retains finance, refund approval and settings. Field staff can release assigned orders only. The owner must confirm whether sensitive actions may be delegated before expanding authority. The full independent View and Manage matrix is unfinished.
+2. D31 staff-created inbox tickets, D37 notification preferences and D38 optional static QR backup and separate payment-attempt expiry remain incomplete. Grace defaults to zero until configured. The merchant settings and public contact details require owner verification.
+3. D8–17 require real storage, media reorder, SEO, populated history, CSV and publishing checks. D22–30 need multi-order browser acceptance, physical print checks and historical financial reconciliation. D33–36 need actual invitation, activation, recovery and suspension checks. Some phone tables use horizontal scrolling.
+4. I1–I6 require an isolated Supabase stack with Auth, Storage, PostgREST, email and scheduler support. Confirm migration history and backups, test the entire cart-to-delivery journey with real test sessions, verify device UPI handoff, policy links and recovery. Check public design against a baseline. Confirm that the postal directory is loaded. Screens reflect different moments in separate test runs.
+5. No verified, isolated Vercel preview configuration was available. The local adapter is for testing only. Production secrets and customer data must stay out of the preview. No deployment should occur until the applicable review gates are met.
+
+## Phase history
+
+The following notes record intermediate states. The regression section above supersedes older counts and open items. The checkpoint is `checkpoint/pre-dashboard-v2-e3fb6be` and the development branch is `dashboard-v2-implementation`. The initial untracked audit and skill files remain outside the commits.
+
+|Phase|Local change|Main affected areas|
+|---|---|---|
+|1|7f420be|Admin shell and scoped styles, fonts, checkout schedule, isolated testing|
+|2|0945908|Overview, daily work, orders, customers, catalog, category membership and pricing|
+|3|320387b|Zone and locality screens, delivery batches, checkout and payment claims|
+|4|eacd09b|Procurement, inventory, packing, dispatch and delivery|
+|5|eb6b536|Payments, reports, support, reviews, team permissions, settings and customer adjustments|
+|6|Regression and acceptance evidence|Customer and catalog actions, dispatch selection, analytics, screenshots and comparison|
 
 ## Foundation
 
@@ -24,7 +75,7 @@ Open differences include a search field plus explicit Apply in orders, the exist
 
 ## Delivery and payment initiation
 
-D18 shows PIN groups and filters, D19 postal selection and fee settings, D20 confirmed orders by locality and D21 the empty demand state. Captures use the local postal directory. The D19 mobile form stacks vertically. Differences include the extra schedule fields, collapsible address test and batch controls, and a separate address setup link. Demand deferral and populated demand acceptance are open.
+D18 shows PIN groups and filters, D19 postal selection and fee settings, D20 confirmed orders by locality and D21 initially the empty demand state. Captures use the local postal directory. The D19 mobile form stacks vertically. Differences include the extra schedule fields, collapsible address test and batch controls, and a separate address setup link. Demand deferral and populated demand acceptance are open.
 
 The payment page now offers QR download and merchant copy. It hides payment actions after a claim. Checkout remembers the submitted basket in this tab and removes only unchanged lines after a successful claim. The reference is required, immutable and repeat-safe for the customer. Node tests cover encoded merchant and amount and cart changes. SQL covers blank, replaced and reused references. Real app switching, browser clipboard permissions and device QR scans remain unverified.
 

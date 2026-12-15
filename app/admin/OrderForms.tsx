@@ -2,7 +2,7 @@
 
 import { ZoneAreas } from "./ZoneAreas";
 import { useActionState } from "react";
-import { assignArea,manageBatches,saveDeliveryZone,updateOrders } from "./orderActions";
+import { dispatchSelection,assignArea,manageBatches,saveDeliveryZone,updateOrders } from "./orderActions";
 import { orderCsvRows,orderStatuses,orderTransitions,type DeliveryAgent,type DeliveryZone,type Order } from "@/lib/orderModel";
 import { downloadCatalogCsv } from "@/lib/catalogCsv";
 
@@ -27,6 +27,9 @@ export function ZoneForm({zone,agents,initialPin}:{initialPin?:string;zone?:Deli
       <label>Default delivery agent<select name="agents" defaultValue={zone?.agent_ids[0]??""}><option value="">Unassigned</option>
         {agents.map(({id,name})=><option key={id} value={id}>{name}</option>)}
       </select></label>
+      {zone&&zone.agent_ids.length>1&&<details><summary>Additional assigned agents</summary>
+        {zone.agent_ids.slice(1).map(id=><label key={id} className="phase-check"><input name="agents" type="checkbox" value={id} defaultChecked/>{agents.find(a=>a.id===id)?.name??id}</label>)}
+      </details>}
       <label className="catalog-admin-check"><input type="checkbox" name="is_active" defaultChecked={zone?.is_active}/>Active zone</label>
       <label>Delivery slots, one per line<textarea name="slots" required rows={3} maxLength={1000} defaultValue={zone?.slots.join("\n")??"Standard delivery"}/></label>
       <label>Delivery holidays, one date per line<textarea name="holidays" rows={3} maxLength={3000} placeholder="YYYY-MM-DD" defaultValue={zone?.holidays.join("\n")??""}/></label>
@@ -138,4 +141,20 @@ export function PrintSheet({label="Print"}:{label?:string}) {
 export function ExportOrders({orders,zones,agents,label="Export displayed orders"}:{orders:Order[];zones:DeliveryZone[];agents:DeliveryAgent[];label?:string}) {
   return <button className="admin-secondary order-no-print" type="button" disabled={!orders.length}
     onClick={()=>downloadCatalogCsv("taazivo-orders.csv",orderCsvRows(orders,zones,agents))}>{label}</button>;
+}
+
+export function DispatchSelection({day,agents}:{day:string;agents:DeliveryAgent[]}) {
+  const [state,action,pending]=useActionState(dispatchSelection,{});
+  return <form id="dispatch-selection" className="catalog-admin-toolbar" action={action}>
+    <input type="hidden" name="day" value={day}/>
+    <label>Assign selected orders
+      <select name="agent_id" defaultValue="">
+        <option value="">Keep current agents</option>
+        {agents.map(({id,name})=><option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>
+    <label><input type="checkbox" name="release" value="yes"/> Release for dispatch</label>
+    <button className="admin-primary" disabled={pending}>{pending?"Applying…":"Apply to selection"}</button>
+    <Notice state={state}/>
+  </form>;
 }

@@ -7,9 +7,9 @@ import { AdminMetrics } from "../../OperationSummary";
 
 export const metadata = { title: "Products" };
 export default async function ProductsPage() {
-  const { auth, role } = await requireCatalog();
+  const { auth, role, modules } = await requireCatalog();
   const [catalog, overview, effectivePrices] = await Promise.all([
-    readAdminCatalog(auth), readCatalogOverview(auth, role),
+    readAdminCatalog(auth), readCatalogOverview(auth, role,modules),
     auth.from("taazivo_effective_prices").select("product_variant_id,price_paise"),
   ]);
   const prices = Object.fromEntries((effectivePrices.data ?? []).map(({ product_variant_id, price_paise }) => [product_variant_id, price_paise]));
