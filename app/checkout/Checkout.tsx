@@ -56,7 +56,6 @@ export function Checkout({addresses}:{addresses:Address[]}) {
   function order() {
     if (!review || !quote) return;
     setError("");
-    const keys=Object.keys(cart);
     start(async()=>{
       try {
         const result=await submitOrder(addressId,prepared.lines,slot,review.requestKey,quote);
@@ -65,8 +64,7 @@ export function Checkout({addresses}:{addresses:Address[]}) {
           if (result.changed) setReview(null);
           return;
         }
-        removeCartItems(keys);
-        router.push(`/account/orders/${result.id}?pay=1`);
+        router.push(`/checkout/pay/${result.id}`);
       } catch {setError("Payment could not be started. Retry this checkout.");}
     });
   }

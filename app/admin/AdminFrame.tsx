@@ -58,6 +58,7 @@ export function AdminFrame({ children, email, role, notices }: {
     ] : []),
     ...(canManageOrders(role) ? [
       { href: "/admin/orders", title: "Orders", group: "Business & operations", Icon: ShoppingBasket },
+      { href: "/admin/abandoned-checkouts", title: "Abandoned checkouts", group: "Business & operations", Icon: ShoppingBasket },
       { href: "/admin/customers", title: "Customers", group: "Business & operations", Icon: UsersRound },
       { href: "/admin/fulfillment", title: "Daily operations", group: "Business & operations", Icon: ClipboardList },
       { href: "/admin/area-orders", title: "Area-wise orders", group: "Fulfillment", Icon: Map },

@@ -5,7 +5,7 @@ import { canManageFinance } from "@/lib/adminPermissions";
 import { indiaDateTime } from "@/lib/adminTime";
 import { asRupees } from "@/lib/phase6";
 import { Phase6Form } from "@/components/Phase6Form";
-import { saveMerchantUpi, verifyPrepaid } from "../../prepaidActions";
+import { saveMerchantUpi, verifyCheckoutSession, verifyPrepaid } from "../../prepaidActions";
 import { recordPayment } from "../../phase6Actions";
 import { readReportDates } from "@/lib/reportDates";
 
@@ -20,13 +20,18 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const query = await searchParams;
   const { from, to, error } = readReportDates(query);
   const order = typeof query.order === "string" ? query.order.trim().slice(0, 40) : "";
-  const [result, merchantResult, queue] = await Promise.all([
+  const [result, merchantResult, queue, sessionQueue] = await Promise.all([
     error ? null : auth.rpc("taazivo_payment_workspace", { p_from: from, p_to: to, p_order: order || null }),
     auth.rpc("taazivo_merchant_upi"),
     auth.rpc("taazivo_pending_prepayments"),
+    auth.rpc("taazivo_pending_checkouts"),
   ]);
   const merchant = merchantResult.data;
   const pending = (queue.data ?? []) as { order_id: string; order_number: string; attempt_id: string; total_paise: number; expires_at: string; late: boolean }[];
+  const pendingSessions = (sessionQueue.data ?? []) as {
+    session_id: string; customer_name: string; customer_phone: string; delivery_date: string;
+    total_paise: number; expires_at: string; status: string; customer_utr: string; claimed_paid_at: string | null;
+  }[];
   const orders = (result?.data ?? []) as PaymentOrder[];
   return <>
     <div className="admin-page-heading"><div><h1>Payments</h1><p>Verify prepaid UPI transfers, manage your merchant account and record refunds.</p></div><Link className="admin-link-button" href="/admin/reports">Financial reports</Link></div>
@@ -40,8 +45,21 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         </Phase6Form>}
     </section>
     <section className="admin-card"><h2>Awaiting bank verification</h2>
-      {queue.error ? <p role="alert">Could not load the prepaid verification queue.</p> : !pending.length ? <p>No prepaid orders awaiting verification.</p> :
-        pending.map((entry) => <details key={entry.attempt_id}><summary>{entry.order_number} · {asRupees(entry.total_paise)} · {indiaDateTime(entry.expires_at)} IST{entry.late && " · Cancelled order"}</summary>
+      {(queue.error && sessionQueue.error) ? <p role="alert">Could not load the prepaid verification queue.</p> : (!pending.length && !pendingSessions.length) ? <p>No prepaid checkouts awaiting verification.</p> : <>
+        {pendingSessions.map((entry) => {
+          const isExpired = entry.status === "expired";
+          return <details key={entry.session_id} open={entry.status === "paid_claimed"}><summary>
+            {entry.customer_name} ({entry.customer_phone}) · {asRupees(entry.total_paise)} · {entry.status === "paid_claimed" ? "Paid claimed" : isExpired ? "Expired" : "Pending"} · {indiaDateTime(entry.expires_at)} IST
+          </summary>
+            <Phase6Form action={verifyCheckoutSession.bind(null, entry.session_id, isExpired)} label={isExpired ? "Record late receipt for refund" : "Verify payment & create order"} className="phase-fields">
+              <p>Checkout reference {entry.session_id.replaceAll("-", "")}{entry.customer_utr ? ` · Customer UTR: ${entry.customer_utr}` : ""}</p>
+              <label>Amount received (₹)<input required name="amount" inputMode="decimal" defaultValue={(entry.total_paise / 100).toFixed(2)} /></label>
+              <label>Bank transaction reference<input required name="reference" maxLength={100} defaultValue={entry.customer_utr || ""} /></label>
+              <label className="phase-check"><input type="checkbox" name="confirmed" required />I matched this payment in the merchant bank account.</label>
+            </Phase6Form>
+          </details>;
+        })}
+        {pending.map((entry) => <details key={entry.attempt_id}><summary>{entry.order_number} · {asRupees(entry.total_paise)} · {indiaDateTime(entry.expires_at)} IST{entry.late && " · Cancelled order"}</summary>
           <Phase6Form action={verifyPrepaid.bind(null, entry.order_id, entry.attempt_id, entry.late)} label={entry.late ? "Record late receipt for refund" : "Verify and confirm order"} className="phase-fields">
             <p>Payment reference {entry.attempt_id.replaceAll("-", "")}</p>
             <label>Amount received (₹)<input required name="amount" inputMode="decimal" /></label>
@@ -49,6 +67,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             <label className="phase-check"><input type="checkbox" name="confirmed" required />I matched this payment in the merchant bank account.</label>
           </Phase6Form>
         </details>)}
+      </>}
     </section>
     <form className="admin-card phase-filter"><label>From<input type="date" name="from" defaultValue={from} required /></label>
       <label>To<input type="date" name="to" defaultValue={to} required /></label>

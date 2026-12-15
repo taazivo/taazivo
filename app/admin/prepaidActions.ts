@@ -37,3 +37,39 @@ export async function verifyPrepaid(order: string, attempt: string, late: boolea
   revalidatePath(`/account/orders/${order}`);
   return { message: late ? "Late payment recorded. Issue the refund separately and record it in the ledger." : "Bank payment verified and order confirmed." };
 }
+
+export async function verifyCheckoutSession(sessionId: string, late: boolean, _: ActionState, form: FormData): Promise<ActionState> {
+  const viewer = await readAdminAccess();
+  if (viewer.state !== "staff" || viewer.role !== "super_admin") return { error: "Owner access required." };
+  const amount = parsePaise(field(form, "amount"));
+  const reference = field(form, "reference");
+  if (!isCmsId(sessionId) || !amount || !form.has("confirmed") || !/^[A-Za-z0-9-]{8,100}$/.test(reference)) {
+    return { error: "Enter the bank amount and reference and confirm that the bank received the payment." };
+  }
+  const { error } = await viewer.auth.rpc("taazivo_verify_checkout_session", {
+    p_session: sessionId,
+    p_amount: amount,
+    p_reference: reference,
+    p_late: late,
+  });
+  if (error) {
+    return {
+      error:
+        error.code === "23505"
+          ? "That bank reference has already been used."
+          : error.code === "22023"
+            ? error.message
+            : "Payment could not be verified.",
+    };
+  }
+  revalidatePath("/admin/payments");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/abandoned-checkouts");
+  revalidatePath(`/checkout/pay/${sessionId}`);
+  revalidatePath("/account/orders");
+  return {
+    message: late
+      ? "Late payment recorded. Issue the refund separately."
+      : "Bank payment verified — order created and confirmed!",
+  };
+}

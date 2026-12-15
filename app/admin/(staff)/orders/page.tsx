@@ -91,6 +91,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             {label}
           </Link>
         ))}
+        <Link href="/admin/abandoned-checkouts">Abandoned checkouts</Link>
       </nav>
 
       <form className="admin-card order-filter-bar order-no-print">
