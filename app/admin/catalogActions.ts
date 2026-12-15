@@ -235,3 +235,19 @@ export async function changeDailyPricing(day: string, version: number, entries: 
   refreshCatalog();
   return { success: publish ? "Prices published for the selected date." : "Price draft saved.", version: Number(result.data) };
 }
+
+export async function saveMarketPrice(id: string, value: string, previous: number | null): Promise<State> {
+  const auth = await catalogActionAccess();
+  if (!auth) return { error: "Catalog access required." };
+  if (!isCmsId(id) || typeof value !== "string" || (previous !== null && !Number.isSafeInteger(previous))) {
+    return { error: "Invalid pack or market price." };
+  }
+  const amount = value.trim() ? parsePaise(value.trim()) : null;
+  if (value.trim() && !amount) return { error: "Enter a positive amount or clear the field." };
+  const { error } = await auth.rpc("taazivo_set_market_price", {
+    p_variant: id, p_paise: amount, p_previous: previous,
+  });
+  if (error) return { error: errorMessage(error) };
+  refreshCatalog();
+  return { success: amount === null ? "Cleared" : "Saved" };
+}

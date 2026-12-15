@@ -10,7 +10,11 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const date = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested >= today && requested <= last &&
     !Number.isNaN(Date.parse(requested)) && new Date(requested).toISOString().slice(0, 10) === requested ? requested : today;
   const { auth } = await requireCatalog();
-  const data = await readDailyPricing(auth, date);
+  const [data, market] = await Promise.all([
+    readDailyPricing(auth, date),
+    date === today ? auth.from("product_variants").select("id,market_price_paise").eq("is_demo",false) : null,
+  ]);
+  const marketPrices = new Map<string,number|null>((market?.data ?? []).map(pack=>[pack.id,pack.market_price_paise]));
   const rows: PricingRow[] = [];
   if (data) {
     const latest = new Map<string, AdminPrice>();
@@ -28,6 +32,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
         rows.push({
           id: pack.id, sku: pack.sku, name: product.display_name || product.name, label: pack.label, image, category: categoryNames.get(product.category_id) ?? "",
           available: activeCategories.has(product.category_id) && product.is_active && pack.is_active && (pack.stock === null || pack.stock >= pack.minimum_order),
+          market: marketPrices.get(pack.id),
           previous: previous.get(pack.id)?.price_paise ?? undefined,
           current: current?.price_paise, updated: current?.updated_at ?? current?.created_at, cost: data.costs[pack.id],
           published: current?.effective_on === date,

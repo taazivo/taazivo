@@ -1,6 +1,7 @@
 import type { CatalogItem } from "./catalogData";
 
 type ApiVariant = {
+  market_price_paise?: number | null;
   id: string; label: string; unit: string; quantity: number;
   stock: number | null; minimum_order: number; maximum_order: number;
   product_prices?: { price_paise: number; previous_price_paise: number | null; previous_effective_on?: string | null; effective_on?: string }[];
@@ -11,6 +12,7 @@ export type PublicCategory = {
   parent_id: string | null; desktop_banner: string | null; mobile_banner: string | null;
 };
 export type SellingPack = {
+  marketPrice?: number;
   id: string; label: string; grams: number | null; price: number; previousPrice: number;
   effectiveOn?: string; previousOn?: string | null; minimum: number; maximum: number; available: boolean;
 };
@@ -79,6 +81,7 @@ export function readStorefrontProducts(products: CatalogPayload["products"]): St
       const maximum = Math.min(variant.maximum_order ?? 99, variant.stock ?? Infinity);
       return [{
         id: variant.id, label: variant.label, grams: variant.unit === "kg" ? variant.quantity * 1000 : variant.unit === "g" ? variant.quantity : null,
+        marketPrice: variant.market_price_paise ? variant.market_price_paise / 100 : undefined,
         price: price.price_paise / 100, previousPrice: (price.previous_price_paise ?? price.price_paise) / 100,
         effectiveOn: price.effective_on, previousOn: price.previous_effective_on, minimum, maximum, available: maximum >= minimum,
       }];
@@ -166,4 +169,10 @@ export function priceSeries(item: StorefrontProduct, rows: PriceHistoryRow[], da
   const ordered = orderedPrices(item, rows);
   const start = Date.parse(storefrontDay()) - (days - 1) * dayMs;
   return { points: ordered.filter((point) => new Date(point.date).getTime() >= start) };
+}
+
+export function marketComparison(pack: SellingPack) {
+  if (!pack.marketPrice || pack.marketPrice <= 0) return null;
+  const difference = pack.price - pack.marketPrice;
+  return { price: pack.marketPrice, higher: difference > 0, percent: Math.round(Math.abs(difference) / pack.marketPrice * 100) };
 }

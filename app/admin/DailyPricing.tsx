@@ -7,16 +7,48 @@ import { downloadCatalogCsv, parseCatalogCsv, parsePaise } from "@/lib/catalogCs
 import { money } from "@/lib/storefrontCatalog";
 import { AdminMetrics } from "./OperationSummary";
 import { useAdminUnsavedChanges } from "./useAdminUnsavedChanges";
-import { changeDailyPricing } from "./catalogActions";
+import { changeDailyPricing, saveMarketPrice } from "./catalogActions";
 import type { PriceDraft } from "@/lib/catalogAdmin";
 
 export type PricingRow = {
   id: string; sku: string; name: string; label: string; image?: string; category: string; available: boolean;
-  previous?: number; current?: number; cost?: number; updated?: string; published: boolean;
+  market?: number | null; previous?: number; current?: number; cost?: number; updated?: string; published: boolean;
 };
 const rupees = (paise?: number) => paise == null ? "—" : `₹${money(paise / 100)}`;
 
+function MarketPrice({row}: {row: PricingRow}) {
+  const [previous,setPrevious] = useState(row.market ?? null);
+  const [value,setValue] = useState(previous == null ? "" : String(previous/100));
+  const [notice,setNotice] = useState<{error?:string;success?:string}>({});
+  const [pending,start] = useTransition();
+  const dirty = value.trim() !== (previous == null ? "" : String(previous/100));
+  useAdminUnsavedChanges(dirty);
+  if (row.market === undefined) return <small>Unavailable</small>;
+  return <form onSubmit={event => {
+    event.preventDefault();
+    if (!dirty || pending) return;
+    start(async()=>{
+      try {
+        const result=await saveMarketPrice(row.id,value,previous);
+        setNotice(result);
+        if(result.success) {
+          const amount=parsePaise(value.trim());
+          setPrevious(amount);
+          setValue(amount == null ? "" : String(amount/100));
+        }
+      } catch {setNotice({error:"Check the connection and try again."});}
+    });
+  }}>
+    <input inputMode="decimal" placeholder="—" aria-label={"Market price for "+row.sku} value={value} disabled={pending}
+      onChange={e=>{setNotice({});setValue(e.target.value)}}/>
+    {dirty && <button type="submit" className="admin-text-link" disabled={pending}>{pending?"Saving…":value.trim()?"Save":"Clear"}</button>}
+    {notice.error && <small role="alert" className="admin-error">{notice.error}</small>}
+    {notice.success && <small role="status">{notice.success}</small>}
+  </form>;
+}
+
 export function DailyPricing({ rows, date, today, draft, last }: {last:string; rows: PricingRow[]; date: string; today: string; draft: PriceDraft }) {
+  const showMarket = date === today && rows.some(row => row.market !== undefined);
   const [edited, setEdited] = useState<Record<string, string | undefined>>(() => Object.fromEntries(draft.entries.map((item) => [item.variant_id, String(item.price_paise / 100)])));
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
@@ -124,6 +156,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
       <label>Bulk price for selected packs (₹)<input inputMode="decimal" value={bulk} onChange={(event) => setBulk(event.target.value)} /></label>
       <button type="button" className="admin-secondary" disabled={pending} onClick={applyBulk}>Apply to {selected.size} selected</button>
     </div>}
+    {showMarket && <p className="admin-caption">Save each market price separately. The rate stays visible until you change or clear it. Checkout uses the selling price.</p>}
     <div className="catalog-admin-scroll"><table className="catalog-admin-table catalog-pricing-table">
       <thead><tr><th><input type="checkbox" aria-label="Select packs on this page"
         checked={shown.length > 0 && shown.every(({ id }) => selected.has(id))}
@@ -131,7 +164,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
           const next = new Set(selected);
           shown.forEach(({ id }) => { if (event.target.checked) next.add(id); else next.delete(id); });
           setSelected(next);
-        }} /></th><th>Product / pack</th><th>Previous</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th><th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
+        }} /></th><th>Product / pack</th><th>Previous</th><th>{date === today ? "Today" : "Effective date"}</th><th>New price (₹)</th>{showMarket && <th>Market price (₹)</th>}<th>Cost</th><th>Change</th><th>Margin</th><th>Availability</th><th>Updated (IST)</th></tr></thead>
       <tbody>{shown.map((row) => {
         const price = edited[row.id] ? parsePaise(edited[row.id]!) ?? undefined : row.current;
         const difference = price != null && row.previous != null ? price - row.previous : null;
@@ -147,6 +180,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
           <td>{rupees(row.previous)}</td><td>{rupees(row.current)}{row.published && date > today && <small>Scheduled</small>}</td>
           <td><input aria-label={`Price for ${row.sku}`} inputMode="decimal" value={edited[row.id] ?? ""} placeholder="—" disabled={pending}
             onChange={(event) => setEdited((old) => ({ ...old, [row.id]: event.target.value }))} /></td>
+          {showMarket && <td><MarketPrice row={row}/></td>}
           <td>{rupees(row.cost)}</td>
           <td className={difference == null || difference === 0 ? "" : difference < 0 ? "pricing-drop" : "pricing-rise"}>
             {difference == null ? "—" : `${difference > 0 ? "+" : difference < 0 ? "−" : ""}${rupees(Math.abs(difference))}`}

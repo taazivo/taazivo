@@ -8,6 +8,7 @@ const anonKey = process.env.SUPABASE_ANON_KEY;
 type CatalogImage = { image_url: string; alt_text: string | null; sort_order: number; is_primary: boolean };
 type CatalogPrice = { product_variant_id: string; price_paise: number; previous_price_paise: number | null; previous_effective_on: string | null; effective_on: string; updated_at: string };
 type CatalogVariant = {
+  market_price_paise?: number | null;
   id: string;
   label: string;
   unit: string;
@@ -85,10 +86,23 @@ export async function readPublicCategories(): Promise<CatalogCategory[]> {
   });
 }
 
+const readProducts = unstable_cache(async () => {
+  const query = "products?select=id,name,slug,description,category_id,display_name,hindi_name,aliases,featured,subcategory,is_seasonal,popular_rank,taazivo_product_categories(categories(slug)),category:categories!products_category_id_fkey(name,slug,image_url),product_variants(id,market_price_paise,label,unit,quantity,stock,minimum_order,maximum_order),product_images(image_url,alt_text,sort_order,is_primary)&is_active=eq.true&is_demo=eq.false&product_variants.is_active=eq.true&product_variants.is_demo=eq.false&order=name.asc&product_variants.order=created_at.asc,id.asc&product_images.order=is_primary.desc,sort_order.asc,id.asc";
+  try {
+    return await fetchTable(query);
+  } catch (error) {
+    // Keep selling packs available during a staged rollout to older schemas.
+    if (error instanceof Error && error.message.endsWith("(400)")) {
+      return fetchTable(query.replace("market_price_paise,", ""));
+    }
+    throw error;
+  }
+}, ["public-products-with-market"], { revalidate: 20, tags: ["public-catalog"] });
+
 export async function readPublicCatalog(historyRequested = false, historyProduct?: string) {
   const [categories, products, prices, history] = await Promise.all([
     readPublicCategories(),
-    readTable("products?select=id,name,slug,description,category_id,display_name,hindi_name,aliases,featured,subcategory,is_seasonal,popular_rank,taazivo_product_categories(categories(slug)),category:categories!products_category_id_fkey(name,slug,image_url),product_variants(id,label,unit,quantity,stock,minimum_order,maximum_order),product_images(image_url,alt_text,sort_order,is_primary)&is_active=eq.true&is_demo=eq.false&product_variants.is_active=eq.true&product_variants.is_demo=eq.false&order=name.asc&product_variants.order=created_at.asc,id.asc&product_images.order=is_primary.desc,sort_order.asc,id.asc"),
+    readProducts(),
     readTable("taazivo_effective_prices?select=product_variant_id,price_paise,previous_price_paise,previous_effective_on,effective_on,updated_at"),
     historyRequested && !historyProduct ? readRecentHistory() : Promise.resolve([]),
   ]);
