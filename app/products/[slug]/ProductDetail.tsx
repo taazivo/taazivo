@@ -16,7 +16,7 @@ import { useStore } from "@/components/StoreProvider";
 import { StorefrontDialog, StorefrontService } from "@/components/StorefrontParts";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
 import {
-  dateLabel, money, priceSeries, productForPack, productName, productPhoto, selectedPack, unitName,
+  dateLabel, money, recordedPrices, productForPack, productName, productPhoto, selectedPack, unitName,
   type PriceHistoryRow, type StorefrontProduct,
 } from "@/lib/storefrontCatalog";
 import "../../home.css";
@@ -88,7 +88,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
   const liked = wishlist.includes(product.id);
   const gallery = galleryFor(product);
   const photo = gallery.includes(selectedPhoto) ? selectedPhoto : gallery[0];
-  const { points } = priceSeries(productForPack(product, pack), rows, 7);
+  const points = recordedPrices(productForPack(product, pack), rows);
   const cheapest = [...points].reverse().reduce<(typeof points)[number] | undefined>(
     (best, point) => !best || point.price < best.price ? point : best, undefined,
   );

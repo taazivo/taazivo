@@ -1,4 +1,4 @@
-import { type CatalogItem } from "./catalogData";
+import type { CatalogItem } from "./catalogData";
 
 type ApiVariant = {
   id: string; label: string; unit: string; quantity: number;
@@ -147,14 +147,23 @@ export const hasPriceRiseToday = (item: StorefrontProduct, day = storefrontDay()
 
 const dayMs = 86_400_000;
 export const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-export function priceSeries(item: StorefrontProduct, rows: PriceHistoryRow[], days: number): { points: PricePoint[] } {
+function orderedPrices(item: StorefrontProduct, rows: PriceHistoryRow[]): PricePoint[] {
   const live = rows.filter((row) => row.product_variant_id === item.variantId).map((row) => ({
     date: row.effective_on, price: row.price_paise / 100,
   }));
   if (item.updatedOn && !live.some((point) => point.date === item.updatedOn)) {
     live.push({ date: item.updatedOn, price: item.price });
   }
-  const ordered = live.sort((a, b) => a.date.localeCompare(b.date));
+  return live.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// Product detail shows recorded dates. Tracker ranges use calendar days.
+export function recordedPrices(item: StorefrontProduct, rows: PriceHistoryRow[]): PricePoint[] {
+  return orderedPrices(item, rows).slice(-7);
+}
+
+export function priceSeries(item: StorefrontProduct, rows: PriceHistoryRow[], days: number): { points: PricePoint[] } {
+  const ordered = orderedPrices(item, rows);
   const start = Date.parse(storefrontDay()) - (days - 1) * dayMs;
   return { points: ordered.filter((point) => new Date(point.date).getTime() >= start) };
 }

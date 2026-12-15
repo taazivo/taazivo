@@ -4,7 +4,11 @@
 
 The approved migration `20261215210000` followed a verified private backup of 50 business tables and a rehearsal of the transaction in PGlite. It installs functions and changes no existing business rows. A read-only check found zero buyers with receipts. Staff accounts and abandoned checkouts are retained outside the customer list. An earlier receipt still counts after a refund.
 
-The isolated build passed TypeScript, 16 SQL suites, seven Node tests and a 22-route dashboard smoke test in Chrome. Authentication and PostgREST were simulated locally. Chrome confirmed cancellation, deletion of two empty categories and two reviews, archival of five products, locality removal, zone archival, paid buyer export and Buy Now. The fixture order survived. Production deletion was not exercised.
+The isolated build passed TypeScript, 16 SQL suites, nine Node tests and a 22-route dashboard smoke test in Chrome. Authentication and PostgREST were simulated locally. Chrome confirmed cancellation, deletion of two empty categories and two reviews, archival of five products, locality removal, zone archival, paid buyer export and Buy Now. The fixture order survived. Production deletion was not exercised.
+
+On the authenticated Vercel preview at commit `152c40e`, Overview and Daily operations loaded. Customers showed zero paying customers. Products exposed Delete selected and cleared the selection. Category, review, locality and zone controls appeared. The storefront opened Shop and Potato from the home page. No live deletions or purchases were performed.
+
+That preview exposed a product chart issue when the last effective price was older than seven calendar days. The product view now uses up to seven recorded dates from the available history, including the current effective price on its original date. Price Tracker calendar ranges are unchanged. A separate local Chrome run verified the older date and Buy Now with simulated data.
 
 A local Chrome run measured the first visual response and appearance of destination content respectively. Home to Shop took 2 ms and 42 ms, Shop to Product took 22 ms and 50 ms, and Customers to Categories took 8 ms and 322 ms. Measurements used animation frames and DOM markers on a warm local server. These are not hosted timings or full asset load times.
 

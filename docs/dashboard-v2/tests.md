@@ -29,6 +29,8 @@ Each of the following passed against the same freshly migrated test database. Fi
 
 [Customer directory fallback test](../../tests/order-directory.test.mjs)
 
+The [price history regression tests](../../tests/price-history.test.mjs) cover sparse dates, selected variants and the difference between a calendar range and the latest seven recorded prices.
+
 ## Chrome observations
 
 The browser checks ran in a temporary local harness with synthetic accounts. They are recorded observations and are separate from the repeatable SQL and Node command. The two rejected bank and refund submissions were expected validation errors. No live credentials, messages or payment apps were used.
@@ -94,3 +96,4 @@ After isolated testing and owner approval, the eleven files below were applied t
 - [20261215172000_operations_regression.sql](../../supabase/migrations/20261215172000_operations_regression.sql)
 - [20261215180500_dispatch_selection.sql](../../supabase/migrations/20261215180500_dispatch_selection.sql)
 - [20261215181000_catalog_archive.sql](../../supabase/migrations/20261215181000_catalog_archive.sql)
+- [20261215210000_dashboard_management.sql](../../supabase/migrations/20261215210000_dashboard_management.sql)
