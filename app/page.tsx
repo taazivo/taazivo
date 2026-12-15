@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { PublicReviews } from "@/components/PublicReviews";
@@ -94,6 +96,7 @@ export default function Home() {
   return (
     <div className="taazivo-home" id="home">
       <main>
+        {catalogLoading && <StoreLoader label="Loading produce" />}
         <StorefrontService />
 
         <section className="home-hero home-stage" aria-labelledby="home-hero-title">

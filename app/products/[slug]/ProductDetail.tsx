@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { PublicReviews } from "@/components/PublicReviews";
@@ -61,6 +63,7 @@ export default function ProductDetail({ slug }: { slug: string }) {
   return <div className="taazivo-home taazivo-product">
     <StorefrontService />
     <main className="home-shell product-shell">
+        {loading && !product && <StoreLoader label="Loading product" />}
       {product ? <ProductContent product={product} rows={rows} related={relatedProducts(product, items)} /> :
         <section className="product-missing">
           <h1>{loading ? "Loading produce…" : error ? "The catalog is temporarily unavailable." : "Product unavailable"}</h1>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { ArrowRight, Crown, Eye, EyeOff, Headset, Heart, LayoutGrid, LockKeyhole, LogOut, Mail, MapPin, Package, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +43,9 @@ function AccountInput({ title, icon: Icon, type, ...input }: ComponentProps<"inp
 
 export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice | null; onClose: () => void }) {
   const [mode, setMode] = useState<AccountMode>(notice === "reset" ? "reset" : "login");
+  const sending = useRef(false);
+  const [verify, setVerify] = useState(false);
+  const [remaining, setRemaining] = useState(0);
   const [email, setEmail] = useState("");
   const [account, setAccount] = useState<AccountResult>({});
   const router = useRouter();
@@ -71,17 +74,30 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
     return () => { active = false; };
   }, [notice]);
 
+  useEffect(() => {
+    if (!remaining) return;
+    const timer = window.setTimeout(() => setRemaining(n=>Math.max(0,n-1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [remaining]);
+
   function showForm(next: AccountMode) {
+    setRemaining(0);
+    setVerify(false);
     setMode(next);
     setResult({});
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sending.current || remaining > 0) return;
+    sending.current = true;
     const form = new FormData(event.currentTarget);
+    setResult({});
     setPending(true);
     try {
-      const response = await submitAccount(mode, form);
+      const response = await submitAccount(verify ? "resend" : mode, form);
+      if (response.verification) setVerify(true);
+      setRemaining(response.retryAfter ?? 0);
       setResult(response);
       if (response.email) {
         setAccount(response);
@@ -89,7 +105,7 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
         if ((/^\/account(?:\/|$)/.test(window.location.pathname) || window.location.pathname === "/checkout")) router.refresh();
       }
     } catch { setResult({ error: "Could not reach the account service. Try again." }); }
-    finally { setPending(false); }
+    finally { sending.current = false; setPending(false); }
   }
 
   async function signOut() {
@@ -106,9 +122,9 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
   }
 
   const showAccount = Boolean(account.email) && mode !== "reset";
-  const compact = mode === "register" && !showAccount;
-  return <StorefrontDialog title={showAccount ? "Your account" : forms[mode].title} onClose={onClose}
-    subtitle={showAccount ? undefined : forms[mode].subtitle}
+  const compact = mode === "register" && !showAccount && !verify;
+  return <StorefrontDialog title={showAccount ? "Your account" : verify ? "Check your email" : forms[mode].title} onClose={onClose}
+    subtitle={showAccount ? undefined : verify ? "Check the inbox and spam folder for "+email : forms[mode].subtitle}
     className={`storefront-auth-dialog ${showAccount ? "storefront-signed-in" : compact ? "storefront-register" : ""}`}
     art={<div className="storefront-dialog-art storefront-basket-art" aria-hidden="true">
       <img src="/images/taazivo/account/produce-basket.webp" width={540} height={280} alt="" />
@@ -130,6 +146,19 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
       </div>
       <div className="storefront-signout"><button className="storefront-button storefront-outline" type="button" disabled={pending}
         onClick={signOut}><LogOut aria-hidden="true" />{pending ? "Signing out…" : "Sign out"}</button></div>
+    </> : verify ? <>
+      <form className="storefront-form" onSubmit={send}>
+        <input type="hidden" name="email" value={email}/>
+        {result.message && <p role="status" className="site-dialog-message">{result.message}</p>}
+        {result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}
+        <button className="storefront-button storefront-solid" disabled={pending || remaining>0}>
+          {pending ? "Sending…" : remaining ? "Resend in "+remaining+"s" : "Resend confirmation"}
+        </button>
+      </form>
+      <div className="storefront-auth-switch">
+        <button type="button" disabled={pending} onClick={()=>showForm("login")}>Sign in</button>
+        <button type="button" disabled={pending} onClick={()=>showForm("register")}>Change email</button>
+      </div>
     </> : <>
       <form className="storefront-form" onSubmit={send} key={mode}>
         {compact && <AccountInput title="Full name" icon={UserRound} name="name" autoComplete="name" maxLength={80}
@@ -145,7 +174,8 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
         {(compact || mode === "reset") && <AccountInput title={compact ? "Confirm password" : "Confirm new password"} icon={LockKeyhole}
           name="confirmPassword" type="password" minLength={8} maxLength={128} autoComplete="new-password"
           placeholder="Confirm your password" required disabled={pending} />}
-        <button className="storefront-button storefront-solid" type="submit" disabled={pending}>{pending ? "Please wait…" : forms[mode].action}</button>
+        {result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}
+        <button className="storefront-button storefront-solid" type="submit" disabled={pending || remaining>0}>{pending ? "Please wait…" : remaining ? "Try again in "+remaining+"s" : forms[mode].action}</button>
       </form>
       {compact && <p className="storefront-legal">By continuing, you agree to our <Link href="/terms-conditions" onClick={onClose}>Terms</Link> &amp; <Link href="/privacy-policy" onClick={onClose}>Privacy Policy</Link>.</p>}
       {mode !== "reset" && <div className="storefront-auth-footer">
@@ -157,7 +187,7 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
           <button type="button" disabled={pending} onClick={() => showForm("login")}>{compact ? "Sign in" : "Back to sign in"}</button></div>}
       </div>}
     </>}
-    {result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}
-    {result.message && <p role="status" className="site-dialog-message">{result.message}</p>}
+    {showAccount && result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}
+    {!verify && result.message && <p role="status" className="site-dialog-message">{result.message}</p>}
   </StorefrontDialog>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { useMemo } from "react";
@@ -30,6 +32,7 @@ export default function CartPage() {
 
   return (
     <main className="cart-page">
+        {loading && cartCount > 0 && <StoreLoader label="Loading your cart" />}
       <section className="cart-content container">
         <div className="cart-title">
           <Link className="cart-back" href="/shop">

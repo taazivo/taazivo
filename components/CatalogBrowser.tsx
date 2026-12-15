@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -405,6 +407,7 @@ export function CatalogBrowser({
     <div className={isShop ? "catalog-page taazivo-home taazivo-shop" : "catalog-page taazivo-home category-detail-page"}>
       {isShop && <StorefrontService />}
       <main>
+        {loading && <StoreLoader label="Loading produce" />}
 
       {isShop ? <ShopHero search={search} onSearch={updateSearch} /> : <>
         <CategoryHero title={heroTitle} description={heroDescription} slug={selectedCategory} desktop={activeCategoryMeta?.desktop_banner} mobile={activeCategoryMeta?.mobile_banner} />
