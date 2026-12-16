@@ -1,5 +1,12 @@
 # Dashboard V2 verification and release review
 
+## Three rates and checkout · 16 December 2026
+
+- [x] Verified a private backup of 50 business tables and 127 functions before the approved database update. Compared stored rates after the update. All 37 price records, nine history rows and three cost records matched. No market values were invented.
+- [x] Verified the authenticated branch preview at `8cd12c3` showed all three editable fields on Daily Pricing and Products → Selling packs. No live price was edited.
+- [x] Verified a complete draft, publish, Products and Shop cycle locally. Verified checkout before and after review, address editing and a new non-default address. Tested widths from 320 to 1440 px. See [screenshots and test results](../storefront-refresh/README.md).
+- [ ] Production frontend release remains subject to owner review and approval. The preview shares live data.
+
 ## Buyer eligibility, deletion and navigation · 15 December 2026
 
 The approved migration `20261215210000` followed a verified private backup of 50 business tables and a rehearsal of the transaction in PGlite. It installs functions and changes no existing business rows. A read-only check found zero buyers with receipts. Staff accounts and abandoned checkouts are retained outside the customer list. An earlier receipt still counts after a refund.

@@ -4,7 +4,10 @@ Chrome captured these screenshots from a local production build using test produ
 
 | Area | Evidence | What passed |
 | --- | --- | --- |
-| Catalog | [Desktop grid](products.png) · [Phone](mobile-products.png) | Four cards across on desktop and two on mobile. The favorite toggle, quantity, Add, category and related cards worked. Cards fit 320, 390 and 1440 px viewports. |
+| Three rates | [Daily Pricing](pricing-three.png) · [Confirm](confirm-rates.png) · [Published](pricing-updated.png) · [Selling packs](product-three.png) | A draft survived reload. Publishing changed ₹24 to ₹22, set market to ₹26 and saved ₹16.75 private cost. Products showed all three. Shop showed ₹22, ₹26 and 15% below market. |
+| Checkout | [Desktop](checkout-laptop.png) · [Mobile](checkout-mobile.png) · [Quote](review.png) · [After saving](checkout-return.png) | Address and order sit side by side on desktop and stack on mobile as in the reference. The shared header, existing product photos and basket artwork are retained. A ₹24 basket matched the server quote. Delivery slots and UPI appear after review. |
+| Address changes | [New Work address selected](checkout-return.png) | Editing Home and adding Work returned to checkout with the saved address visible. The basket survived. A delayed locality check blocked premature saves. Switching addresses invalidated the quote. An invalid address ID fell back to the customer's default. |
+| Catalog | [Desktop grid](cards.png) · [Phone](mobile-products.png) | Four cards across on desktop and two on mobile. The favorite toggle, quantity, Add, category and related cards worked. Cards fit 320, 390 and 1440 px viewports. |
 | Cart | [Desktop](cart.png) · [Phone](mobile-cart.png) | Two ₹24 packs totaled ₹48. Decreasing to one restored ₹24. Checkout opened, removal showed the empty state. |
 | Product editor | [Selling packs](editor.png) | Cancelling kept the old values. A confirmed save persisted ₹23.50 selling price, ₹27 market price and ₹17.31 private cost. The buyer could not read the cost table. |
 | Daily override | [After publishing](daily-published.png) | Drafting ₹22 left the price at ₹23.50. Publishing updated the product, customer card and checkout quote to ₹22. Five packs totaled ₹110 before delivery. Market and cost stayed unchanged. The public response omitted the cost. |
@@ -16,7 +19,9 @@ The card and cart references guided the layout. The existing header, mobile shor
 
 ## Checks and rollout
 
-The Next build, TypeScript, diff checks, 18 isolated SQL suites and 11 Node tests passed. Run `npm run test:isolated` to repeat the database and unit checks. The database tests cover permissions, stale updates, audit logging, validation, clearing and preserving the selling price.
+The Next build, TypeScript, diff checks, 19 isolated SQL suites and 11 Node tests passed. Run `npm run test:isolated` to repeat the database and unit checks. The database tests cover permissions, stale updates, audit logging, validation, clearing and preserving the selling price.
+
+For today, fill only the rates that changed. Use Review & publish, then Publish today’s prices. Empty inputs retain current values. Future dates schedule only selling prices. The daily editor uses migration `20261215235900`. The isolated SQL tests include cost-only updates, market-only updates, untouched packs, stale versions and customer permissions.
 
 The paired migrations `20261215224000` and `20261215235500` add market rates and an atomic save for product packs. The product editor uses the same price history as Daily Pricing. A saved daily draft blocks a competing selling price edit from the product form. Market rates are entered by catalog staff. Rates persist until edited or cleared. A simulated missing-column response confirmed that older schemas still serve the shop and the selling price editor.
 
