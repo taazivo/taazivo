@@ -2,56 +2,6 @@
 .category-directory .home-header nav { gap: clamp(7px, 1.1vw, 17px); }
 .category-directory .home-service span + span { border-left: 1px solid #d2dfc7; }
 .directory-search { display: none; }
-.directory-hero {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  overflow: clip;
-  min-height: max(318px, 31.25vw);
-  background: #fcfaf6;
-}
-.directory-hero::before {
-  content: "";
-  position: absolute;
-  inset: 5% -8% -26% 25%;
-  z-index: -2;
-  border-radius: 90% 18% 0 0 / 100% 12% 0 0;
-  background: linear-gradient(150deg, #e3efd0, #f0f5df 78%);
-  transform: skewY(-13deg);
-  transform-origin: right bottom;
-}
-.directory-hero::after {
-  content: "";
-  position: absolute;
-  inset: auto 49% -12% -9%;
-  height: 25%;
-  z-index: -2;
-  border-radius: 12% 83% 0 0 / 5% 100% 0 0;
-  transform: rotate(4deg);
-  background: linear-gradient(95deg, #a8d451, #d7edb4 74%, #eaf2da);
-}
-.directory-hero-copy { width: 40%; padding: clamp(24px, 2.65vw, 60px) 0 clamp(39px, 3.25vw, 74px) 6%; }
-.directory-hero-copy .home-eyebrow { font-size: clamp(12px, 1.33vw, 29px); background: #e5f3d1; color: #146410; }
-.directory-hero-copy .home-eyebrow svg { fill: none; color: currentColor; }
-.directory-hero-copy h1 { font-size: clamp(36px, 4.55vw, 102px); line-height: .93; letter-spacing: -.043em; margin-block: .28em .34em; }
-.directory-hero-copy h1 em { position: relative; display: inline-block; color: #127209; }
-.directory-hero-accent, .directory-hero-accent::before, .directory-hero-accent::after {
-  position: absolute;
-  width: .49em;
-  height: .16em;
-  border-radius: 75% 55% 65% 55%;
-  background: #91c82a;
-}
-.directory-hero-accent { top: .19em; left: calc(100% + .1em); transform: rotate(-44deg); }
-.directory-hero-accent::before, .directory-hero-accent::after { content: ""; left: -.07em; }
-.directory-hero-accent::before { top: -.22em; transform: rotate(-29deg); }
-.directory-hero-accent::after { top: .22em; transform: rotate(34deg); }
-.directory-hero-copy p { font-size: clamp(14px, 1.4vw, 31px); max-width: 25em; line-height: 1.28; color: #292b2a; }
-.directory-hero .directory-hero-action { min-height: 2.57em; margin-top: 1.12em; padding: .52em 1.66em; font-size: clamp(13px, 1.47vw, 33px); border-radius: 99px; background: linear-gradient(110deg, #1a8111, #147007); }
-.directory-hero .directory-hero-action:hover { background: #1b6712; }
-.directory-hero-image { position: absolute; z-index: -1; inset: 0 2.1% 0 auto; width: 57%; }
-.directory-hero-image img { width: 100%; height: 100%; object-fit: fill; }
 #browse-categories { scroll-margin-top: clamp(73px, 7vw, 112px); }
 .directory-tabs { display: flex; align-items: center; gap: calc(11 * var(--home-scale)); margin-block: calc(11 * var(--home-scale)) calc(17 * var(--home-scale)); }
 .directory-tabs strong { flex: none; font-size: calc(15 * var(--home-scale)); padding-inline: .25em; }
@@ -94,15 +44,6 @@
 
 @media (max-width: 760px) {
   .directory-desktop { display: none !important; }
-  .directory-hero { display: block; min-height: 0; background: linear-gradient(#fcfaf6 10%, #f9f3ee 60%); }
-  .directory-hero::before, .directory-hero::after { content: none; }
-  .directory-hero-copy { width: calc(100% - 28px); margin-inline: auto; padding: clamp(19px, 6.3vw, 38px) 0 0; }
-  .directory-hero-copy .home-eyebrow { font-size: clamp(12px, 3.18vw, 21px); }
-  .directory-hero-copy h1 { font-size: clamp(30px, 10.45vw, 68px); margin-top: .31em; }
-  .directory-hero-copy p { font-size: clamp(13px, 3.78vw, 22px); max-width: none; line-height: 1.28; color: #111713; }
-  .directory-hero .directory-hero-action { display: flex; width: max-content; max-width: 100%; justify-content: center; min-height: 2.6em; font-size: clamp(13px, 4.25vw, 23px); margin-top: 1.04em; }
-  .directory-hero-image { display: block; position: static; width: 100%; aspect-ratio: 1.65; margin-top: 5px; }
-  .directory-hero-image img { object-fit: cover; object-position: center; }
   .directory-search { display: flex; align-items: center; gap: 8px; min-height: 33px; margin-top: 5px; padding: 4px 9px; border: 1px solid #83a37b; border-radius: 50px; background: #fffefb; }
   .directory-search label { display: grid; place-items: center; }
   .directory-search svg { width: 16px; height: 16px; color: #165c13; }

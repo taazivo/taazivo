@@ -4,7 +4,8 @@ import { StoreLoader } from "@/components/StoreLoader";
 
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
-import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
+import { CmsOptionalActions } from "@/components/WebsiteCms";
+import { ProduceBanner } from "@/components/ProduceBanner";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDown, ArrowRight, ArrowUp, BarChart3, Bell, CalendarDays, ChevronDown, CircleHelp, Clock3,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 import { PriceSparkline, PriceTrendChart } from "@/components/PriceTrendChart";
 import { StorefrontService } from "@/components/StorefrontParts";
-import { HeroUnderline } from "@/components/TaazivoIllustrations";
 import { TrackerAlerts } from "@/components/TrackerAlerts";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
 import { currentMoves, priceInsights, weekdays } from "@/lib/priceInsights";
@@ -98,14 +98,8 @@ export default function PriceTracker() {
     <StorefrontService />
     <main>
         {loading && <StoreLoader label="Loading prices" />}
-      <section className="tracker-lead" aria-labelledby="tracker-title">
-        <div className="tracker-lead-copy">
-          <span className="home-eyebrow"><TrendingUp aria-hidden="true" /><CmsText page="tracker" field="label">Track Daily Prices</CmsText></span>
-          <h1 id="tracker-title" className="feature-hero-title"><CmsText page="tracker" field="heading">Smart Price Tracker<br />for <em>Fresh Produce<HeroUnderline /></em></CmsText></h1>
-          <p><CmsText page="tracker" field="description">Track daily price changes, compare trends, and find the best time to buy your favourite fruits and vegetables.</CmsText></p>
-          <CmsOptionalActions page="tracker" />
-        </div>
-        <CmsHeroPhoto page="tracker" pictureClassName="tracker-lead-image" mobileSrc="/images/taazivo/tracker/banner-mobile.webp" src="/images/taazivo/tracker/banner-desktop.webp" />
+      <ProduceBanner page="tracker" headingId="tracker-title">
+        <CmsOptionalActions page="tracker" />
         <div className="tracker-lead-search">
           <form className="tracker-search" onSubmit={submitSearch} role="search">
             <label htmlFor="tracker-search"><Search /><span className="tracker-sr">Search produce</span></label>
@@ -121,12 +115,12 @@ export default function PriceTracker() {
           {searchMessage && <p className="tracker-search-message" role="status">{searchMessage}</p>}
         </div>
         <div className="tracker-lead-quick" role="group" aria-label="Quick search">
-          <strong>Quick Search</strong>
+          {featured.length > 0 && <strong>Quick Search:</strong>}
           {featured.slice(0, 4).map((entry) => <button type="button" key={entry.id} onClick={() => choose(entry)}>
             <img src={productPhoto(entry)} alt="" />{productName(entry).split(" / ")[0]}
           </button>)}
         </div>
-      </section>
+      </ProduceBanner>
 
       <div className="home-shell tracker-content">
         <section className="tracker-overview" aria-label="Market summary">

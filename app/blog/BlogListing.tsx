@@ -1,11 +1,11 @@
 "use client";
 
-import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
+import { CmsOptionalActions } from "@/components/WebsiteCms";
+import { ProduceBanner } from "@/components/ProduceBanner";
 import { useState } from "react";
 import Link from "next/link";
-import { Apple, ArrowRight, BookOpen, CalendarDays, FileText, Leaf, Sprout } from "lucide-react";
-import { HeroUnderline } from "@/components/TaazivoIllustrations";
-import { blogCategories, blogDate, blogPhoto, type BlogPost } from "@/lib/blogArticles";
+import { Apple, ArrowRight, CalendarDays, FileText, Leaf, Sprout } from "lucide-react";
+import { blogCategories, blogDate, type BlogPost } from "@/lib/blogArticles";
 
 const icons = [Apple, Leaf, Sprout, Leaf, FileText] as const;
 const choices = [...blogCategories, "All Articles"] as const;
@@ -18,15 +18,9 @@ export function BlogListing({ posts, unavailable }: { posts: BlogPost[]; unavail
   const visible = category === "All Articles" ? latest : latest.filter((article) => article.category === category);
 
   return <main className="taazivo-home blog-page">
-    <section className="blog-hero" aria-labelledby="blog-title">
-      <div className="blog-hero-inner">
-        <span className="home-eyebrow"><BookOpen aria-hidden="true" /><CmsText page="blog" field="label">Our Blog</CmsText></span>
-        <h1 id="blog-title" className="feature-hero-title"><CmsText page="blog" field="heading">Fresh Ideas for a<br /><em>Healthier You<HeroUnderline /></em></CmsText></h1>
-        <p><CmsText page="blog" field="description">Tips, guides, and stories about fresh produce, healthy eating, and sustainable living.</CmsText></p>
-          <CmsOptionalActions page="blog" />
-      </div>
-      <div className="blog-hero-art" aria-hidden="true"><CmsHeroPhoto page="blog" src={blogPhoto("hero-cutout")} /></div>
-    </section>
+    <ProduceBanner page="blog" headingId="blog-title">
+      <CmsOptionalActions page="blog" />
+    </ProduceBanner>
     <div className="site-shell blog-content">
       <section className="blog-categories" aria-labelledby="blog-categories-title">
         <h2 className="blog-section-title" id="blog-categories-title">Explore by Category</h2>

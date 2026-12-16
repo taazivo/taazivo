@@ -1,52 +1,7 @@
 .tracker-page { --paper: #faf9f6; --tracker-gap: calc(13 * var(--home-scale)); }
 .tracker-page .home-header nav { gap: clamp(6px,1vw,15px); }
-.tracker-lead {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  grid-template-areas: "copy" "search" "quick";
-  grid-template-columns: minmax(0, 44%);
-  align-content: center;
-  gap: clamp(13px, 1.52vw, 35px);
-  min-height: max(334px, 33.3vw);
-  padding: clamp(24px, 3.2vw, 70px) clamp(22px, 3.8vw, 80px);
-  background: #faf8f1;
-}
-.tracker-lead-copy { grid-area: copy; }
-.tracker-lead .home-eyebrow { font-size: clamp(13px, 1.16vw, 25px); color: #164e0e; }
-.tracker-lead .home-eyebrow svg { fill: none; }
-.tracker-lead h1 { margin: .29em 0 .62em; font-size: clamp(34px, 3.65vw, 80px); letter-spacing: -.05em; line-height: 1.01; }
-.tracker-lead-copy p { max-width: 31em; font-size: clamp(14px, 1.25vw, 28px); line-height: 1.37; color: #282c2b; }
-.tracker-lead-image {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 59%;
-  z-index: -1;
-  overflow: hidden;
-  clip-path: ellipse(86% 119% at 86% 115%);
-  background: linear-gradient(120deg, #aacc77, #e4ecc8);
-}
-.tracker-lead-image img { width: 100%; height: 100%; object-fit: cover; object-position: 65% center; }
 .tracker-alert-art > img { width: 100%; height: 100%; object-fit: fill; }
-.tracker-lead-search { grid-area: search; min-width: 0; width: 86%; }
-.tracker-search {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: .58em;
-  padding: 3px 3px 3px .69em;
-  background: #fffefa;
-  border: 1px solid #a5b5a0;
-  border-radius: .73em;
-  font-size: clamp(14px, 1.16vw, 25px);
-}
-.tracker-search label { display: grid; place-items: center; color: #216c15; }
-.tracker-search label svg { width: 1.4em; height: 1.4em; }
-.tracker-search input { width: 100%; min-width: 0; flex: 1; padding: .3em 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: .89em; }
-.tracker-search:focus-within { outline: 2px solid #9dc390; outline-offset: 2px; }
-.tracker-search .home-button { min-height: clamp(37px, 3vw, 65px); border-radius: .63em; padding-inline: 1.15em; font-size: inherit; }
-.tracker-lead-quick { grid-area: quick; display: flex; flex-wrap: wrap; align-items: center; gap: clamp(6px, .65vw, 14px); font-size: clamp(11px, .95vw, 21px); }
+.tracker-lead-quick { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(6px, .65vw, 14px); font-size: clamp(11px, .95vw, 21px); }
 .tracker-lead-quick button { display: inline-flex; align-items: center; gap: .32em; border: 0; border-radius: 50px; padding: .46em .57em; background: #e8f3d8; }
 .tracker-lead-quick button:hover { background: #d8edbf; }
 .tracker-lead-quick img { width: 1.4em; height: 1.35em; object-fit: contain; mix-blend-mode: multiply; }
@@ -190,40 +145,7 @@
 
 @media (max-width: 760px) {
   .tracker-page .home-header nav { gap: 5px; }
-  .tracker-lead {
-    grid-template-areas: "copy" "image" "search";
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-    gap: 0;
-    padding: 0;
-    background: linear-gradient(126deg, #fbf8ef 28%, #f3f8e6 70%);
-  }
-  .tracker-lead-copy { position: relative; z-index: 1; padding: clamp(19px, 6vw, 36px) 5.5% 0; }
-  .tracker-lead h1 { font-size: clamp(27px, 7.95vw, 55px); margin-bottom: .58em; }
-  .tracker-lead-copy p { font-size: clamp(13px, 3.52vw, 23px); }
-  .tracker-lead-image {
-    grid-area: image;
-    position: relative;
-    inset: auto;
-    width: 100%;
-    z-index: 0;
-    aspect-ratio: 1.62;
-    clip-path: none;
-    border-top-left-radius: 60% 20%;
-    background: transparent;
-    margin-top: 1%;
-  }
-  .tracker-lead-image img { object-position: center; }
   .tracker-lead-quick { display: none; }
-  .tracker-lead-search {
-    position: relative;
-    width: auto;
-    margin-top: -3.5%;
-    padding: 4% 5.5% 6%;
-    border-radius: 12% 12% 0 0 / 48% 48% 0 0;
-    background: radial-gradient(ellipse at 75% 180%, #d8edb7 50%, transparent 51%), #faf8f0;
-  }
-  .tracker-search { font-size: clamp(12px, 3.36vw, 20px); }
   .tracker-overview { grid-template-columns: 1fr; gap: 5px; margin: 8px 0 18px; }
   .tracker-overview .tracker-metric strong { font-size: 18px; }
   .tracker-overview .tracker-metric { align-items: center; }

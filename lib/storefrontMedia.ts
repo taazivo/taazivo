@@ -6,6 +6,7 @@ const files = [
   "avatar-priya.jpg",
   "avatar-rohit.jpg",
   "banana.jpg",
+  "blog/produce.webp",
   "blog/banana-breakfast.webp",
   "blog/fresh-berries.webp",
   "blog/fruit-bowl.webp",
@@ -41,6 +42,7 @@ const files = [
   "farmer-hero-trio.jpg",
   "farmer-ramesh.jpg",
   "farmer-savitri.jpg",
+  "farmers/produce.webp",
   "farmers/farm-partners.webp",
   "farmers/fresh-tomatoes.webp",
   "farmers/growing-fields.webp",
@@ -111,15 +113,19 @@ const files = [
   "product/watermelon.webp",
   "product/weekly-family-box.webp",
   "region-maharashtra.jpg",
+  "shop/produce.webp",
   "shop/basket-hero.webp",
   "taazivo-logo.jpg",
   "tomato.jpg",
+  "tracker/produce.webp",
+  "tracker/produce-mobile.webp",
   "tracker/banner-desktop.webp",
   "tracker/banner-mobile.webp",
   "tracker/hero.webp",
 ];
 
 function collectionFor(file: string) {
+  if (/\/produce(-mobile)?\.webp$/.test(file)) return "Banners";
   if (/brand|logo/.test(file)) return "Logos";
   if (file.startsWith("blog/")) return "Blog";
   if (/^farmers?[/\-]/.test(file) || file.startsWith("region-")) return "Farmers";

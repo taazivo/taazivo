@@ -4,7 +4,8 @@ import { StoreLoader } from "@/components/StoreLoader";
 
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
-import { CmsOptionalActions, CmsAction, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
+import { CmsOptionalActions, CmsAction } from "@/components/WebsiteCms";
+import { ProduceBanner } from "@/components/ProduceBanner";
 import { useState } from "react";
 import { Apple, ArrowRight, Carrot, LayoutGrid, Leaf, Package, Search, ShoppingCart, Sprout, Sun, TrendingUp, Users } from "lucide-react";
 import { categoryImage } from "@/components/CategoryPresentation";
@@ -74,16 +75,10 @@ export default function CategoriesPage() {
       <StorefrontService />
       <main>
         {loading && <StoreLoader label="Loading categories" />}
-        <section className="directory-hero" aria-labelledby="directory-title">
-          <div className="directory-hero-copy">
-            <span className="home-eyebrow"><LayoutGrid aria-hidden="true" /><CmsText page="categories" field="label">Browse Categories</CmsText></span>
-            <h1 id="directory-title"><CmsText page="categories" field="heading">Explore All <br /><em>Categories<span className="directory-hero-accent" aria-hidden="true" /></em></CmsText></h1>
-            <p><CmsText page="categories" field="description">Shop farm-fresh fruits and vegetables by category. Discover a wide variety of fresh, high-quality produce for your everyday needs.</CmsText></p>
-            <CmsAction page="categories" className="home-button home-primary directory-hero-action" href="#browse-categories">Explore Categories<ArrowRight aria-hidden="true" /></CmsAction>
-            <CmsOptionalActions page="categories" primary={false} />
-          </div>
-          <CmsHeroPhoto page="categories" pictureClassName="directory-hero-image" mobileSrc={catalogPath + "banner-mobile.webp"} src={catalogPath + "banner-desktop.webp"} />
-        </section>
+        <ProduceBanner page="categories" headingId="directory-title">
+          <CmsAction page="categories" className="home-button home-primary directory-hero-action" href="#browse-categories">Explore Categories<ArrowRight aria-hidden="true" /></CmsAction>
+          <CmsOptionalActions page="categories" primary={false} />
+        </ProduceBanner>
 
         <form action="/shop" className="directory-search home-shell" role="search">
           <label htmlFor="directory-search-input" aria-label="Search produce"><Search /></label>

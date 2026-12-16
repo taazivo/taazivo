@@ -2,7 +2,8 @@
 
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
-import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
+import { CmsOptionalActions } from "@/components/WebsiteCms";
+import { ProduceBanner } from "@/components/ProduceBanner";
 import {
   Apple, ArrowDown, ArrowUp, ArrowUpDown, Carrot, ChevronDown, Filter,
   Heart, LayoutGrid, Leaf, Minus, Plus,
@@ -10,7 +11,6 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useStore } from "./StoreProvider";
-import { HeroUnderline } from "@/components/TaazivoIllustrations";
 import "./produce-card.css";
 import { productForPack, selectedPack, marketComparison, money as formatPrice, productName, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
 
@@ -41,32 +41,33 @@ const shopBenefits = [
 ];
 
 export function ShopHero({ search, onSearch }: { search: string; onSearch: (search: string) => void }) {
+  const [shortHint, setShortHint] = useState(true);
+  useEffect(() => {
+    const compact = window.matchMedia("(max-width: 1100px)");
+    const updateHint = () => setShortHint(compact.matches);
+    updateHint();
+    compact.addEventListener("change", updateHint);
+    return () => compact.removeEventListener("change", updateHint);
+  }, []);
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     document.getElementById("shop-results")?.scrollIntoView({ block: "start" });
   }
-  return <section className="shop-lead" aria-labelledby="shop-heading">
-    <div className="shop-lead-copy">
-      <span className="shop-eyebrow"><ShoppingCart /><CmsText page="shop" field="label">Shop Fresh Produce</CmsText></span>
-      <h1 id="shop-heading" className="feature-hero-title"><CmsText page="shop" field="heading">Fresh Fruits &amp; <em>Vegetables<HeroUnderline /></em></CmsText></h1>
-      <p><CmsText page="shop" field="description">Explore a wide range of farm-fresh, high-quality fruits and vegetables at fair prices, delivered to your doorstep.</CmsText></p>
-          <CmsOptionalActions page="shop" />
-    </div>
+  return <ProduceBanner page="shop" headingId="shop-heading">
+    <CmsOptionalActions page="shop" />
     <ul className="shop-lead-benefits" aria-label="Shopping benefits">
       {shopBenefits.map(({ Icon, label }) => <li key={label}><span><Icon aria-hidden="true" /></span>{label}</li>)}
     </ul>
-    <div className="shop-lead-illustration" aria-hidden="true">
-      <CmsHeroPhoto page="shop" src="/images/taazivo/shop/basket-hero.webp" />
-    </div>
     <div className="shop-lead-search">
       <form className="shop-find" role="search" onSubmit={submitSearch}>
         <label htmlFor="shop-search"><Search /><span className="shop-visually-hidden">Search produce</span></label>
         <input id="shop-search" type="search" value={search} onChange={(event) => onSearch(event.target.value)}
-          placeholder="Search for fruits and vegetables (e.g. Tomato, Aloo, Palak…)" />
+          placeholder={shortHint ? "Search for fruits and vegetables…" : "Search for fruits and vegetables (e.g. Tomato, Aloo, Palak)"} />
         <button type="submit">Search</button>
       </form>
     </div>
-  </section>;
+  </ProduceBanner>;
 }
 
 export function ShopTabs({ category, categories, onCategory }: { category: string; categories: PublicCategory[]; onCategory: (category: string) => void }) {

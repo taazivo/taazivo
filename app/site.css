@@ -221,19 +221,6 @@ html { scroll-padding-top: clamp(70px, 6vw, 98px); }
   .site-social { gap: 4px; }
   .site-social :where(a,span) { width: 23px; height: 23px; }
 }
-.feature-hero-title em {
-  display: inline-block;
-  position: relative;
-  color: #176d0c;
-}
-.feature-hero-title .tz-hero-underline {
-  position: absolute;
-  width: 53%;
-  height: .19em;
-  bottom: -.22em;
-  right: 2%;
-}
-
 .account-form { display: grid; gap: 12px; }
 .account-form label { display: grid; gap: 5px; font-weight: 750; }
 .account-form input { width: 100%; font-weight: 400; }

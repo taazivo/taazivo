@@ -1,3 +1,4 @@
+import { bannerDefaults } from "./produceBanners";
 import { CATALOG_CATEGORIES } from "./catalogData";
 import { cmsPage, emptyDocument, footerFields, navFields, normalizeCms, type CmsDocument, type CmsHero, type CmsLink } from "./cmsModel";
 
@@ -20,27 +21,11 @@ const heroes: Record<string, Partial<CmsHero>> = {
     description: "Fresh, high-quality fruits and vegetables sourced with care, priced fairly, and delivered to your home next day.",
     primary: shop, secondary: link("Check Today’s Prices", "/price-tracker"), desktop: asset("home/farmer.webp"),
   },
-  shop: {
-    label: "Shop Fresh Produce", heading: "Fresh Fruits & Vegetables",
-    description: "Explore a wide range of farm-fresh, high-quality fruits and vegetables at fair prices, delivered to your doorstep.",
-    desktop: asset("shop/basket-hero.webp"),
-  },
-  categories: {
-    label: "Browse Categories", heading: "Explore All Categories",
-    description: "Shop farm-fresh fruits and vegetables by category. Discover a wide variety of fresh, high-quality produce for your everyday needs.",
-    primary: link("Explore Categories", "#browse-categories"), desktop: asset("categories/banner-desktop.webp"), mobile: asset("categories/banner-mobile.webp"),
-  },
+  shop: bannerDefaults("shop"),
+  categories: { ...bannerDefaults("categories"), primary: link("Explore Categories", "#browse-categories") },
   product: { heading: "{product}", description: "{description}" },
-  tracker: {
-    label: "Track Daily Prices", heading: "Smart Price Tracker for Fresh Produce",
-    description: "Track daily price changes, compare trends, and find the best time to buy your favourite fruits and vegetables.",
-    desktop: asset("tracker/banner-desktop.webp"), mobile: asset("tracker/banner-mobile.webp"),
-  },
-  farmers: {
-    label: "Our Farmers", heading: "Our Farmers & Sourcing Network",
-    description: "We bring you fresh fruits and vegetables every day by sourcing from trusted wholesale mandis, local markets, and verified suppliers, while also building stronger, long-term relationships with farmers over time.",
-    primary: shop, secondary: explore, desktop: asset("farmers/hero.webp"),
-  },
+  tracker: bannerDefaults("tracker"),
+  farmers: { ...bannerDefaults("farmers"), primary: shop, secondary: explore },
   about: {
     label: "About Taazivo", heading: "Farm Fresh, Every Day at Your Doorstep",
     description: "Fresh fruits and vegetables from trusted sources, with quality you can count on and fair, market-linked prices.",
@@ -51,11 +36,7 @@ const heroes: Record<string, Partial<CmsHero>> = {
     description: "Have a question, suggestion, or need help with your order? We’re here for you!",
     desktop: asset("company/contact-basket.webp"),
   },
-  blog: {
-    label: "Our Blog", heading: "Fresh Ideas for a Healthier You",
-    description: "Tips, guides, and stories about fresh produce, healthy eating, and sustainable living.",
-    desktop: asset("blog/hero-cutout.webp"),
-  },
+  blog: bannerDefaults("blog"),
 };
 
 export const categoryHeroFiles: Record<string, string> = {

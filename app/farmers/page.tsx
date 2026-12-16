@@ -1,7 +1,8 @@
 "use client";
 
 import { PublicReviews } from "@/components/PublicReviews";
-import { CmsAction, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
+import { CmsAction } from "@/components/WebsiteCms";
+import { ProduceBanner } from "@/components/ProduceBanner";
 import { useState, type FormEvent, type ReactNode } from "react";
 import {
   Apple, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ChevronDown, Coins,
@@ -11,7 +12,6 @@ import {
 } from "lucide-react";
 import { ResponsiveCarousel } from "@/components/ResponsiveCarousel";
 import { StorefrontBrand, StorefrontDialog, StorefrontService } from "@/components/StorefrontParts";
-import { HeroUnderline } from "@/components/TaazivoIllustrations";
 import "../home.css";
 import "./farmers.css";
 
@@ -87,18 +87,12 @@ export default function FarmersPage() {
   return <div className="taazivo-home farm-page">
     <StorefrontService />
     <main>
-      <section className="farm-hero" aria-labelledby="farm-title">
-        <div className="farm-hero-copy home-shell">
-          <span className="home-eyebrow"><Sprout /><CmsText page="farmers" field="label">Our Farmers</CmsText></span>
-          <h1 id="farm-title"><CmsText page="farmers" field="heading">Our Farmers &amp;<br /><em>Sourcing Network<HeroUnderline /></em></CmsText></h1>
-          <p><CmsText page="farmers" field="description">We bring you fresh fruits and vegetables every day by sourcing from trusted wholesale mandis, local markets, and verified suppliers, while also building stronger, long-term relationships with farmers over time.</CmsText></p>
-          <div className="farm-hero-photo"><CmsHeroPhoto page="farmers" src={artwork + "hero.webp"} alt="Three people standing in a vegetable field with a basket of fresh produce" /></div>
-          <div className="farm-actions">
-            <CmsAction page="farmers" className="home-button home-primary" href="/shop"><ShoppingCart />Shop Fresh Now<ArrowRight /></CmsAction>
-            <CmsAction page="farmers" variant="secondary" className="home-button home-secondary" href="/categories">Explore Categories<ArrowRight /></CmsAction>
-          </div>
+      <ProduceBanner page="farmers" headingId="farm-title">
+        <div className="farm-actions">
+          <CmsAction page="farmers" className="home-button home-primary" href="/shop"><ShoppingCart />Shop Fresh Now<ArrowRight /></CmsAction>
+          <CmsAction page="farmers" variant="secondary" className="home-button home-secondary" href="/categories">Explore Categories<ArrowRight /></CmsAction>
         </div>
-      </section>
+      </ProduceBanner>
 
       <section className="farm-benefits home-wide" aria-label="How we source and deliver">
         {benefits.map(({ Icon, title, text }) => <div key={title}><Icon /><div><h2>{title}</h2><p>{text}</p></div></div>)}
