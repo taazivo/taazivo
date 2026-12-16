@@ -6,9 +6,9 @@ import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { PublicReviews } from "@/components/PublicReviews";
 import { CmsHeroPhoto, CmsSlotText, CmsText, useWebsiteCms } from "@/components/WebsiteCms";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
-  ArrowDown, ArrowDownRight, ArrowRight, BarChart3, Coins, MapPin, Package, RefreshCw,
+  ArrowDownRight, ArrowRight, BarChart3, Coins, MapPin, Package, RefreshCw,
   ShoppingCart, Sprout, Tag, TrendingUp, Truck, Warehouse,
 } from "lucide-react";
 import { HeroUnderline } from "@/components/TaazivoIllustrations";
@@ -16,10 +16,10 @@ import {
   StorefrontBrand, StorefrontService,
 } from "@/components/StorefrontParts";
 import { useSiteActions } from "@/components/SiteFrame";
-import { useStore } from "@/components/StoreProvider";
+import { ProductCard } from "@/components/ShopPresentation";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
 import { cmsImageUrl, type CmsImageRef } from "@/lib/cmsModel";
-import { hasPriceDropToday, selectedPack, money, priceChange as percentChange, productName, productPhoto, productUrl, unitName } from "@/lib/storefrontCatalog";
+import { hasPriceDropToday, money, priceChange as percentChange, productName, productPhoto, productUrl, unitName } from "@/lib/storefrontCatalog";
 import "./home.css";
 
 const images = "/images/taazivo/";
@@ -67,15 +67,9 @@ function OutlineLink({ href, children }: { href: string; children: ReactNode }) 
 }
 
 export default function Home() {
-  const { addToCart } = useStore();
   const cms = useWebsiteCms("home");
   const { items: products, categories: liveCategories, loading: catalogLoading } = useStorefrontCatalog();
   const openSitePanel = useSiteActions();
-  const [added, setAdded] = useState("");
-  const addTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => () => clearTimeout(addTimer.current), []);
-
   const ordered = [...products].sort((a, b) => {
     if (a.featured !== b.featured) return a.featured ? -1 : 1;
     const aIndex = featuredIds.indexOf(a.id);
@@ -131,24 +125,7 @@ export default function Home() {
             <OutlineLink href="/shop?deals=1">View All Deals</OutlineLink>
           </div>
           <div className="home-deals">
-            {deals.map((product) => (
-              <article key={product.id} className="home-deal">
-                <span className="home-discount"><ArrowDown />{Math.abs(percentChange(product))}%</span>
-                <Link className="home-deal-photo" href={productUrl(product)} aria-label={`View ${productName(product)}`}><img src={productPhoto(product)} alt="" loading="lazy" decoding="async" /></Link>
-                <h3><Link href={productUrl(product)}>{productName(product)}</Link></h3>
-                <div className="home-deal-prices"><strong>₹{money(product.price)}<small>/{unitName(product)}</small></strong><del>₹{money(product.previousPrice)}/{unitName(product)}</del></div>
-                <div className="home-deal-bottom">
-                  <span>Save ₹{money(product.previousPrice - product.price)}/{unitName(product)}</span>
-                  <button className="home-pill" type="button" aria-label={`Add ${product.name} to cart`} onClick={() => {
-                    const pack = selectedPack(product);
-                    addToCart(`${product.id}:${pack.id}`, pack.minimum, pack.maximum);
-                    setAdded(product.id);
-                    clearTimeout(addTimer.current);
-                    addTimer.current = setTimeout(() => setAdded(""), 1200);
-                  }}><ShoppingCart />{added === product.id ? "Added" : "Add"}</button>
-                </div>
-              </article>
-            ))}
+            {deals.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
           {deals.length === 0 && <p>No price drops today. <Link href="/shop">Browse fresh produce</Link></p>}
         </section>

@@ -98,7 +98,8 @@
 }
 @container (max-width: 193px) {
   .shop-product-price span { border: 0; padding: 0; width: 100%; }
-  .shop-add { padding-inline: 8px; }
+  .shop-add { padding-inline: 6px; gap: 3px; }
+  .shop-quantity select { field-sizing: content; }
   .shop-buy { gap: 5px; }
   .shop-quantity { flex: 1 1 auto; }
   .shop-add { flex: 1 0 auto; }

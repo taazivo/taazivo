@@ -8,10 +8,11 @@ import {
   Heart, LayoutGrid, Leaf, Minus, Plus,
   Search, ShieldCheck, ShoppingCart, Sun, Truck,
 } from "lucide-react";
-import type { FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useStore } from "./StoreProvider";
 import { HeroUnderline } from "@/components/TaazivoIllustrations";
 import "./produce-card.css";
-import { marketComparison, money as formatPrice, productName, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
+import { productForPack, selectedPack, marketComparison, money as formatPrice, productName, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
 
 export const shopFeaturedIds = ["potato", "tomato", "onion", "carrot", "banana", "apple", "spinach", "coriander"];
 
@@ -150,4 +151,29 @@ export function ShopCard({ product, pack, quantity, onPack, onQuantity, liked, o
       </button>
     </div>
   </article>;
+}
+
+export function ProductCard({ product }: { product: StorefrontProduct }) {
+  const { addToCart, wishlist, toggleWishlist } = useStore();
+  const [packId, setPackId] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const pack = selectedPack(product, packId);
+  const count = Math.max(pack.minimum, Math.min(pack.maximum, quantity));
+  function add() {
+    if (!pack.available) return;
+    addToCart(`${product.id}:${pack.id}`, count, pack.maximum);
+    setAdded(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(false), 1200);
+  }
+
+  return <ShopCard product={productForPack(product, pack)} pack={pack} quantity={count}
+    onPack={(id) => { setPackId(id); setQuantity(1); setAdded(false); }}
+    onQuantity={(value) => { setQuantity(value); setAdded(false); }}
+    liked={wishlist.includes(product.id)} onWishlist={() => toggleWishlist(product.id)}
+    added={added} onAdd={add} />;
 }

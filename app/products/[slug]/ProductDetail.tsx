@@ -13,7 +13,7 @@ import {
   Maximize2, Minus, Package, Plus, ShieldCheck, ShoppingCart, Sprout, Truck, Zap,
 } from "lucide-react";
 import { PriceTrendChart } from "@/components/PriceTrendChart";
-import { ShopCard } from "@/components/ShopPresentation";
+import { ProductCard } from "@/components/ShopPresentation";
 import { useStore } from "@/components/StoreProvider";
 import { StorefrontDialog, StorefrontService } from "@/components/StorefrontParts";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
@@ -198,7 +198,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
 
     <section className="product-related">
       <div className="product-section-heading"><div><h2>Related <em>Products</em></h2><p>You may also like these fresh picks.</p></div><Link className="home-pill" href="/shop">View All<ArrowRight /></Link></div>
-      <div className="product-related-grid">{related.map((item) => <RelatedCard key={item.id} product={item} />)}</div>
+      <div className="product-related-grid">{related.map((item) => <ProductCard key={item.id} product={item} />)}</div>
     </section>
 
     <section className="product-reviews" aria-labelledby="product-review-title">
@@ -241,18 +241,4 @@ function ProductTab({ product, tab, photo, description }: {
         : ["Quality checked before packing", `From our ${product.categoryName.toLowerCase()} selection`, "Packed with care for delivery"]).map((point) => <li key={point}><CheckCircle2 />{point}</li>)}
     </ul>
   </div>;
-}
-
-function RelatedCard({ product }: { product: StorefrontProduct }) {
-  const router = useRouter();
-  const { addToCart, wishlist, toggleWishlist } = useStore();
-  const [packId, setPackId] = useState("");
-  const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
-  const pack = selectedPack(product, packId);
-  const count = Math.max(pack.minimum, Math.min(pack.maximum, quantity));
-  return <ShopCard product={productForPack(product, pack)} pack={pack}
-    onPack={(id) => { setPackId(id); setQuantity(1); setAdded(false); }} quantity={count}
-    onQuantity={(value) => { setQuantity(value); setAdded(false); }} liked={wishlist.includes(product.id)} onWishlist={() => toggleWishlist(product.id)}
-    added={added} onAdd={() => { if (pack.available) { addToCart(`${product.id}:${pack.id}`, count, pack.maximum); setAdded(true); } }} />;
 }

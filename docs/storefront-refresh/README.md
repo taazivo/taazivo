@@ -4,6 +4,8 @@ Chrome captured these screenshots from a local production build using test produ
 
 | Area | Evidence | What passed |
 | --- | --- | --- |
+| Today’s Price Drops | [Desktop](drops-desktop.png) · [Mobile](drops-mobile.png) · [Banana](banana.png) | Checked the shared shop card at 320, 390, 760, 800, 1024 and 1440 px. The banana fixture showed ₹52/kg against ₹54/kg and 4% below market. Two packs cost ₹104. Changing the potato pack reset quantity and updated both rates. Favorites, Add and related cards worked. |
+| Catalog pagination | [Products](products-10.png) · [Daily pricing](pricing-10.png) | Both tables showed 10 rows per full page. Tested page selection, search and navigation through the last partial page. Four archived records occupied one page. A price edit survived changing pages. |
 | Three rates | [Daily Pricing](pricing-three.png) · [Confirm](confirm-rates.png) · [Published](pricing-updated.png) · [Selling packs](product-three.png) | A draft survived reload. Publishing changed ₹24 to ₹22, set market to ₹26 and saved ₹16.75 private cost. Products showed all three. Shop showed ₹22, ₹26 and 15% below market. |
 | Checkout | [Desktop](checkout-laptop.png) · [Mobile](checkout-mobile.png) · [Quote](review.png) · [After saving](checkout-return.png) | Address and order sit side by side on desktop and stack on mobile as in the reference. The shared header, existing product photos and basket artwork are retained. A ₹24 basket matched the server quote. Delivery slots and UPI appear after review. |
 | Address changes | [New Work address selected](checkout-return.png) | Editing Home and adding Work returned to checkout with the saved address visible. The basket survived. A delayed locality check blocked premature saves. Switching addresses invalidated the quote. An invalid address ID fell back to the customer's default. |
@@ -15,7 +17,7 @@ Chrome captured these screenshots from a local production build using test produ
 | Loading | [Delayed catalog](loader.png) | A 1.4 s delay triggered the 240 ms indicator. It cleared when the catalog arrived. |
 | Registration | [Confirmation](confirm.png) | Two rapid submissions made one request. The email quota message appeared for a simulated 429. A successful signup showed the confirmation panel and a 60 s resend cooldown with no automatic resend. |
 
-The card and cart references guided the layout. The existing header, mobile shortcuts and CMS stayed in place. Mobile comparison text moves below the selling price. Unpriced comparisons stay hidden. The homepage price drop section still compares recorded selling prices over time.
+The card and cart references guided the layout. The existing header, mobile shortcuts and CMS stayed in place. Mobile comparison text moves below the selling price. Unpriced comparisons stay hidden. The homepage uses the change from the previous selling price to determine which products qualify for Today’s Price Drops. The percentage on each card compares the selected pack’s selling price to its market price.
 
 ## Checks and rollout
 
