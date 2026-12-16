@@ -91,6 +91,10 @@
 .shop-add:disabled { background: #667360; }
 @container (min-width: 194px) {
   .shop-product-price span { letter-spacing: -.018em; }
+  .shop-product-price[data-long-unit] { column-gap: 2cqi; }
+  .shop-product-price[data-long-unit] strong { font-size: clamp(17px, 8.4cqi, 27px); }
+  .shop-product-price[data-long-unit] small { font-size: .66em; }
+  .shop-product-price[data-long-unit] span { padding-left: 2cqi; font-size: clamp(11px, 4.7cqi, 15px); }
 }
 @container (max-width: 193px) {
   .shop-product-price span { border: 0; padding: 0; width: 100%; }

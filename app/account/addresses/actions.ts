@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { storefrontAuth } from "@/lib/storefrontAuth";
 import { isCmsId } from "@/lib/cmsModel";
@@ -25,5 +26,8 @@ export async function saveAddress(_: State, form: FormData): Promise<State> {
   if (result.error) return {error:result.error.code==="22023"?result.error.message:result.error.code==="42501"?"Sign in to manage addresses.":"Could not save the address. Check its details and try again."};
   revalidatePath("/account/addresses");
   revalidatePath("/checkout");
+  if (!remove && get("from")==="checkout" && isCmsId(result.data)) {
+    redirect("/checkout?address="+result.data, RedirectType.replace);
+  }
   return {success:remove?"Address removed.":"Address saved."};
 }

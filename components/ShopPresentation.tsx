@@ -129,7 +129,7 @@ export function ShopCard({ product, pack, quantity, onPack, onQuantity, liked, o
       }} />
     </Link>
     <h3><Link href={productUrl(product)}>{name}</Link></h3>
-    <div className="shop-product-price">
+    <div className="shop-product-price" data-long-unit={unit.length >= 5 || undefined}>
       <strong>₹{formatPrice(pack.price)}<small>/{unit}</small></strong>
       {comparison && <span>Market price: ₹{formatPrice(comparison.price)}/{unit}</span>}
     </div>
