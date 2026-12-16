@@ -281,6 +281,7 @@ export function ProductForm({ product, categories, costs, catalogImages, prices,
       const get = (field: string) => String(form.get(`pack.${slot}.${field}`) ?? "").trim();
       if (!get("id") && !get("label") && !get("sku")) continue;
       for (const field of ["selling", "market"]) {
+        if (!form.has(`pack.${slot}.${field}`)) continue;
         const input = get(field);
         const old = get("previous_" + field);
         if ((input && !parsePaise(input)) || (!input && old && field === "selling")) {
@@ -429,14 +430,14 @@ export function ProductForm({ product, categories, costs, catalogImages, prices,
       </div>
       <div data-product-panel="1" hidden={tab !== 1}>
        <section className="admin-card ops-block"><h2>Selling packs</h2>
-        <div className="catalog-admin-scroll"><table><thead><tr>{["SKU","Pack size","Unit","Selling price",...(marketRates ? ["Market price"] : []),"Cost (private)","Max / order","Available",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{product?.product_variants.map((p,i)=><tr key={p.id}><td>{p.sku}</td><td>{p.label}</td><td>{p.unit}</td><td>{prices[p.id]?"₹"+prices[p.id]/100:"Unpriced"}</td>{marketRates && <td>{marketRates[p.id] ? "₹" + marketRates[p.id]! / 100 : "—"}</td>}<td>{costs[p.id]!=null?"₹"+costs[p.id]/100:"—"}</td><td>{p.maximum_order}</td><td>{p.is_active?"Active":"Inactive"}</td><td><button type="button" onClick={()=>setPackIndex(i)}>Edit</button></td></tr>)}</tbody></table></div></section>
+        <div className="catalog-admin-scroll"><table><thead><tr>{["SKU","Pack size","Unit","Selling price","Market price","Cost (private)","Max / order","Available",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{product?.product_variants.map((p,i)=><tr key={p.id}><td>{p.sku}</td><td>{p.label}</td><td>{p.unit}</td><td>{prices[p.id]?"₹"+prices[p.id]/100:"Unpriced"}</td><td>{marketRates?.[p.id] ? "₹" + marketRates[p.id]! / 100 : "—"}</td><td>{costs[p.id]!=null?"₹"+costs[p.id]/100:"—"}</td><td>{p.maximum_order}</td><td>{p.is_active?"Active":"Inactive"}</td><td><button type="button" onClick={()=>setPackIndex(i)}>Edit</button></td></tr>)}</tbody></table></div></section>
        <div className="ops-split ops-block"><section className="admin-card catalog-admin-form">
         <h2>Add or edit selling pack</h2>
-        <p>{marketRates ? "Customers see the selling and market prices. Cost is private to catalog staff. Clear a market price to hide the comparison." : "Set selling prices in Daily Pricing."} Leave available packs blank when stock is untracked.</p>
+        <p>{marketRates ? "Customers see the selling and market prices. Cost is private to catalog staff. Clear a market price to hide the comparison." : "The rate editor could not load. Refresh to retry. Existing prices are preserved."} Leave available packs blank when stock is untracked.</p>
         {product?.product_variants.map((pack,i) => <div key={pack.id} hidden={packIndex!==i}><PackFields key={[pack.id,prices[pack.id],marketRates?.[pack.id],costs[pack.id]].join(":")}
-          slot={pack.id} pack={pack} cost={costs[pack.id]} rates={marketRates && {selling:prices[pack.id],market:marketRates[pack.id]}} /></div>)}
-        {newPacks.map((slot) => <PackFields key={slot} slot={String(slot)} rates={marketRates && {}} />)}
+          slot={pack.id} pack={pack} cost={costs[pack.id]} rates={{selling:prices[pack.id],market:marketRates?.[pack.id]}} unavailable={!marketRates} /></div>)}
+        {newPacks.map((slot) => <PackFields key={slot} slot={String(slot)} rates={{}} unavailable={!marketRates} />)}
         <button className="admin-secondary" type="button" disabled={newPacks.length + (product?.product_variants.length ?? 0) >= 40}
           onClick={() => { setNewPacks((list) => [...list, (list.at(-1) ?? 0) + 1]); setDirty(true); }}><Plus size={16} /> Add selling pack</button>
       </section><section className="admin-card ops-pack-preview"><h2>Storefront preview</h2>
@@ -471,7 +472,8 @@ export function ProductForm({ product, categories, costs, catalogImages, prices,
   </form>;
 }
 
-function PackFields({ slot, pack, cost, rates }: {
+function PackFields({ slot, pack, cost, rates, unavailable }: {
+  unavailable: boolean;
   slot: string; pack?: AdminPack; cost?: number; rates?: { selling?: number; market?: number | null };
 }) {
   const name = (field: string) => `pack.${slot}.${field}`;
@@ -488,11 +490,12 @@ function PackFields({ slot, pack, cost, rates }: {
     {rates && <>
       <input type="hidden" name={name("previous_selling")} value={rates.selling ?? ""} />
       <input type="hidden" name={name("previous_market")} value={rates.market ?? ""} />
-      <label>Selling price (₹)<input name={name("selling")} inputMode="decimal" required={rates.selling != null}
+      <label>Selling price (₹)<input disabled={unavailable} name={name("selling")} inputMode="decimal" required={rates.selling != null}
         defaultValue={rates.selling == null ? "" : rates.selling / 100} /></label>
-      <label>Market price (₹)<input name={name("market")} inputMode="decimal"
+      <label>Market price (₹)<input disabled={unavailable} name={name("market")} inputMode="decimal"
         defaultValue={rates.market == null ? "" : rates.market / 100} /></label>
     </>}
+    <input type="hidden" name={name("previous_cost")} value={cost ?? ""} />
     <Field name={name("cost")} label="Cost per pack (₹) · Private" initial={cost == null ? "" : (cost / 100).toFixed(2)} />
     <Field type="number" name={name("minimum_order")} label="Minimum packs per order" initial={pack?.minimum_order ?? 1} />
     <Field type="number" name={name("maximum_order")} label="Maximum packs per order" initial={pack?.maximum_order ?? 99} />
