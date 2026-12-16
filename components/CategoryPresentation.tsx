@@ -4,12 +4,12 @@ import { CmsOptionalActions, CmsOptionalLabel, CmsHeroPhoto, CmsText } from "@/c
 import { useEffect, useRef } from "react";
 import { NavigationLink as Link } from "@/components/NavigationLink";
 import {
-  ArrowDown, ArrowRight, ArrowUp, ChevronDown, Heart, House, Leaf, MapPin, Search,
+  ArrowRight, ChevronDown, House, Leaf, MapPin, Search,
   ShieldCheck, ShoppingCart, SlidersHorizontal, Sprout, Truck,
 } from "lucide-react";
 import { StorefrontBrand } from "@/components/StorefrontParts";
 import { HeroUnderline, SparkLines } from "@/components/TaazivoIllustrations";
-import { money, priceChange, productPhoto, productUrl, unitName, type PublicCategory, type SellingPack, type StorefrontProduct } from "@/lib/storefrontCatalog";
+import type { PublicCategory } from "@/lib/storefrontCatalog";
 
 import { CATALOG_CATEGORIES } from "@/lib/catalogData";
 import { categoryHeroFiles } from "@/lib/storefrontCms";
@@ -124,49 +124,6 @@ export function CategoryToolbar({ title, total, first, last, favorites, search, 
       </div>
     </div>
   </div>;
-}
-
-export function CategoryProductCard({ product, pack, liked, added, onPack, onFavorite, onAdd }: {
-  product: StorefrontProduct; pack: SellingPack; liked: boolean; added: boolean;
-  onPack: (id: string) => void; onFavorite: () => void; onAdd: () => void;
-}) {
-  const unit = unitName(product);
-  const current = product.price;
-  const previous = product.previousPrice;
-  const availablePacks = product.packs.filter((entry) => entry.available);
-  const change = priceChange(product);
-  const rising = current > previous;
-  const changeClass = rising ? " up" : "";
-  const Move = rising ? ArrowUp : ArrowDown;
-
-  return <article className="cat-product-card">
-    {change !== 0 && <span className={`change${changeClass}`}><Move />{change > 0 ? "+" : "−"}{Math.abs(change)}%</span>}
-    <button type="button" className={`heart${liked ? " liked" : ""}`} aria-pressed={liked}
-      aria-label={`Favorite ${product.name}`} onClick={onFavorite}><Heart fill={liked ? "currentColor" : "none"} /></button>
-    <Link href={productUrl(product)} aria-label={`View ${product.name}`} className="category-product-photo">
-      <img src={productPhoto(product)} alt="" onError={(event) => {
-        if (event.currentTarget.getAttribute("src") !== product.fallbackImage) event.currentTarget.src = product.fallbackImage;
-      }} />
-    </Link>
-    <h3><Link href={productUrl(product)}>{product.name}</Link></h3>
-    <small>Per {unit}</small>
-    <div className="cat-price-row">
-      <b>₹{money(current)}/{unit}</b>
-      {current !== previous && <del>₹{money(previous)}/{unit}</del>}
-    </div>
-    {current !== previous && <span className={`cat-today${changeClass}`}><Move />₹{money(Math.abs(current - previous))} today</span>}
-    <div className="cat-card-actions">
-      {availablePacks.length > 1 ? <div className="category-weight">
-        <select className="cat-weight-select" aria-label={`Selling pack for ${product.name}`} value={pack.id}
-          onChange={(event) => onPack(event.target.value)}>
-          {availablePacks.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-        </select><ChevronDown aria-hidden="true" />
-      </div> : <span className="cat-weight-select category-fixed-unit">{product.unit}</span>}
-      <button type="button" className="cat-add-btn" onClick={onAdd} disabled={!product.inStock}>
-        <ShoppingCart />{product.inStock ? added ? "Added!" : "Add to Cart" : "Out of stock"}
-      </button>
-    </div>
-  </article>;
 }
 
 export function CategoryDelivery({ onLocation }: { onLocation: () => void }) {

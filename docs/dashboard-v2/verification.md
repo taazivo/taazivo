@@ -1,5 +1,12 @@
 # Dashboard V2 verification and release review
 
+## Three rates and checkout · 16 December 2026
+
+- [x] Verified a private backup of 50 business tables and 127 functions before the approved database update. Compared stored rates after the update. All 37 price records, nine history rows and three cost records matched. No market values were invented.
+- [x] Verified the authenticated branch preview at `8cd12c3` showed all three editable fields on Daily Pricing and Products → Selling packs. No live price was edited.
+- [x] Verified a complete draft, publish, Products and Shop cycle locally. Verified checkout before and after review, address editing and a new non-default address. Tested widths from 320 to 1440 px. See [screenshots and test results](../storefront-refresh/README.md).
+- [ ] Production frontend release remains subject to owner review and approval. The preview shares live data.
+
 ## Buyer eligibility, deletion and navigation · 15 December 2026
 
 The approved migration `20261215210000` followed a verified private backup of 50 business tables and a rehearsal of the transaction in PGlite. It installs functions and changes no existing business rows. A read-only check found zero buyers with receipts. Staff accounts and abandoned checkouts are retained outside the customer list. An earlier receipt still counts after a refund.
@@ -120,3 +127,11 @@ D31 uses the existing ticket thread for assignment, public and internal replies.
 D37 adds versioned city and support details for staff, grace and schedule audit. This does not change published policy or contact content. D38 uses the merchant snapshot with a recent password check. D39 shows the manager's route on a phone. SQL tests cover agent isolation. A second phone pass moved the task status into a stacked row. The customer order page now shows refund totals and the payment page distinguishes late credits. Production email, payment compatibility, actual file storage and preview integration remain open.
 
 Run npm run test:isolated from the project root after installing the locked dependencies. PGlite is development-only. In the latest run all 15 database suites and five Node tests passed. The additional suites cover customer-only refund visibility, consent and unpublished testimonials, invalid contact rollback, bank reauthentication claims, adjustment approval, amount mismatch, retry, full and partial refunds, demand deferral and reopening, and employee access changes. Tests simulate JWT claims. No external bank or identity provider was contacted.
+
+## Product archive retention
+
+In [desktop Chrome](screens/product-archive.png) and [mobile layout](screens/product-archive-mobile.png), the Archived tab shows a Super Admin action for selected products. The isolated browser test archived two products, cancelled the confirmation, verified both were still present and then permanently deleted both. No live records were used for the test.
+
+The first delete preserves the original archive time. Restoring to Active or Draft clears it. The hourly job removes up to 250 eligible products per run after 720 hours. Order, procurement, inventory, batch and open payment references protect products. Shared image files remain intact. Manual deletion checks the exact archive time and rejects the entire selection if any product is stale or protected.
+
+Run `npm run test:isolated` for the retention boundary, permissions, history, stale selections, draft cleanup and audit checks. The isolated database skips pg_cron migrations. The schedule and command were checked separately using a mock scheduler. Verify the active job named `taazivo-product-retention` in `cron.job` after applying both migrations.

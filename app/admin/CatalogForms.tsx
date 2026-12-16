@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { deleteArchivedProducts } from "./deleteActions";
 import { BulkList, SelectRow, DeleteButton } from "./BulkDelete";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Download, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { catalogSlug, filterCatalogRows } from "@/lib/adminRedesign";
 import { useRouter } from "next/navigation";
-import { downloadCatalogCsv } from "@/lib/catalogCsv";
+import { downloadCatalogCsv, parsePaise } from "@/lib/catalogCsv";
 import { catalogImageBytes, catalogImageLimit, catalogImageTypes } from "@/lib/catalogImages";
 import { bundledPickerImages, MediaPicker } from "./MediaPicker";
 
@@ -217,7 +218,8 @@ function SelectedPhoto({ file, alt = "" }: { file: File; alt?: string }) {
 type GalleryItem = { key: string; path?: string; file?: File; alt: string };
 const productTabs = ["Details & media", "Selling packs", "SEO & preview"];
 
-export function ProductForm({ product, categories, costs, catalogImages, prices }: {
+export function ProductForm({ product, categories, costs, catalogImages, prices, marketRates }: {
+  marketRates?: Record<string, number | null>;
   product?: AdminProduct; categories: AdminCategory[]; costs: Record<string, number>; prices: Record<string,number>; catalogImages: { value: string; src: string; title: string; collection: string }[];
 }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof saveProducts>>>({});
@@ -275,6 +277,25 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
+    const updates: string[] = [];
+    for (const slot of form.getAll("pack")) {
+      const get = (field: string) => String(form.get(`pack.${slot}.${field}`) ?? "").trim();
+      if (!get("id") && !get("label") && !get("sku")) continue;
+      for (const field of ["selling", "market"]) {
+        if (!form.has(`pack.${slot}.${field}`)) continue;
+        const input = get(field);
+        const old = get("previous_" + field);
+        if ((input && !parsePaise(input)) || (!input && old && field === "selling")) {
+          setTab(1);
+          setState({error: "Enter a positive " + field + " price for " + get("label") + "."});
+          return;
+        }
+        if ((input ? parsePaise(input) : null) !== (old ? Number(old) : null)) {
+          updates.push(get("sku") + " · " + field + " " + (input ? "₹" + input : "cleared"));
+        }
+      }
+    }
+    if (updates.length && !window.confirm("Save this product and publish these rates? Only selling prices affect checkout.\n\n" + updates.join("\n"))) return;
     let photoIndex = 0;
     form.set("gallery", JSON.stringify(gallery.map(({ path, file, alt }) => {
       if (file) {
@@ -293,6 +314,7 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
           setGallery((list) => list.map((image, index) => ({ ...image, file: undefined, path: links[index] })));
         }
         setDirty(false);
+        setNewPacks([]);
         if (!product) router.push("/admin/products");
         else router.refresh();
       } catch {
@@ -409,18 +431,20 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
       </div>
       <div data-product-panel="1" hidden={tab !== 1}>
        <section className="admin-card ops-block"><h2>Selling packs</h2>
-        <div className="catalog-admin-scroll"><table><thead><tr>{["SKU","Pack size","Unit","Selling price","Cost estimate","Max / order","Available",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{product?.product_variants.map((p,i)=><tr key={p.id}><td>{p.sku}</td><td>{p.label}</td><td>{p.unit}</td><td>{prices[p.id]?"₹"+prices[p.id]/100:"Unpriced"}</td><td>{costs[p.id]!=null?"₹"+costs[p.id]/100:"—"}</td><td>{p.maximum_order}</td><td>{p.is_active?"Active":"Inactive"}</td><td><button type="button" onClick={()=>setPackIndex(i)}>Edit</button></td></tr>)}</tbody></table></div></section>
+        <div className="catalog-admin-scroll"><table><thead><tr>{["SKU","Pack size","Unit","Selling price","Market price","Cost (private)","Max / order","Available",""].map(h=><th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{product?.product_variants.map((p,i)=><tr key={p.id}><td>{p.sku}</td><td>{p.label}</td><td>{p.unit}</td><td>{prices[p.id]?"₹"+prices[p.id]/100:"Unpriced"}</td><td>{marketRates?.[p.id] ? "₹" + marketRates[p.id]! / 100 : "—"}</td><td>{costs[p.id]!=null?"₹"+costs[p.id]/100:"—"}</td><td>{p.maximum_order}</td><td>{p.is_active?"Active":"Inactive"}</td><td><button type="button" onClick={()=>setPackIndex(i)}>Edit</button></td></tr>)}</tbody></table></div></section>
        <div className="ops-split ops-block"><section className="admin-card catalog-admin-form">
         <h2>Add or edit selling pack</h2>
-        <p>Set selling prices in Daily Pricing. Leave available packs blank when stock is untracked.</p>
-        {product?.product_variants.map((pack,i) => <div key={pack.id} hidden={packIndex!==i}><PackFields slot={pack.id} pack={pack} cost={costs[pack.id]} /></div>)}
-        {newPacks.map((slot) => <PackFields key={slot} slot={String(slot)} />)}
+        <p>{marketRates ? "Customers see the selling and market prices. Cost is private to catalog staff. Clear a market price to hide the comparison." : "The rate editor could not load. Refresh to retry. Existing prices are preserved."} Leave available packs blank when stock is untracked.</p>
+        {product?.product_variants.map((pack,i) => <div key={pack.id} hidden={packIndex!==i}><PackFields key={[pack.id,prices[pack.id],marketRates?.[pack.id],costs[pack.id]].join(":")}
+          slot={pack.id} pack={pack} cost={costs[pack.id]} rates={{selling:prices[pack.id],market:marketRates?.[pack.id]}} unavailable={!marketRates} /></div>)}
+        {newPacks.map((slot) => <PackFields key={slot} slot={String(slot)} rates={{}} unavailable={!marketRates} />)}
         <button className="admin-secondary" type="button" disabled={newPacks.length + (product?.product_variants.length ?? 0) >= 40}
           onClick={() => { setNewPacks((list) => [...list, (list.at(-1) ?? 0) + 1]); setDirty(true); }}><Plus size={16} /> Add selling pack</button>
       </section><section className="admin-card ops-pack-preview"><h2>Storefront preview</h2>
         {primary?.file?<SelectedPhoto file={primary.file}/>:primary?.path&&<img alt={primary.alt} src={primary.path}/>}
         <h2>{displayName||name}</h2><p>{pack&&prices[pack.id]?"₹"+prices[pack.id]/100+" / "+pack.label:"No published price"}</p>
+        {pack && marketRates?.[pack.id] && <p>Market price ₹{marketRates[pack.id]! / 100} / {pack.label}</p>}
         {product?.is_active&&<Link className="admin-primary" href={"/products/"+product.slug} target="_blank">View on storefront</Link>}
       </section></div></div>
       <div className="admin-product-editor-grid" data-product-panel="2" hidden={tab !== 2}>
@@ -437,6 +461,7 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
           {primary?.file ? <SelectedPhoto file={primary.file} alt={primary.alt} /> : primary?.path && <img src={primary.path} alt={primary.alt} />}
           <h2>{displayName || name}</h2>
           <p>{pack&&prices[pack.id]?"₹"+prices[pack.id]/100+" / "+pack.label:"No published price"}</p>
+        {pack && marketRates?.[pack.id] && <p>Market price ₹{marketRates[pack.id]! / 100} / {pack.label}</p>}
           <div className="ops-tabs">{product?.product_variants.map((p,i)=><button key={p.id} type="button" aria-pressed={i===packIndex} onClick={()=>setPackIndex(i)}>{p.label}</button>)}</div>
           {product?.is_active&&pack?.is_active&&prices[pack.id]>0&&<Link className="admin-primary" href={"/products/"+product.slug} target="_blank">Open storefront product</Link>}
         </div>
@@ -448,7 +473,10 @@ export function ProductForm({ product, categories, costs, catalogImages, prices 
   </form>;
 }
 
-function PackFields({ slot, pack, cost }: { slot: string; pack?: AdminPack; cost?: number }) {
+function PackFields({ slot, pack, cost, rates, unavailable }: {
+  unavailable: boolean;
+  slot: string; pack?: AdminPack; cost?: number; rates?: { selling?: number; market?: number | null };
+}) {
   const name = (field: string) => `pack.${slot}.${field}`;
   return <fieldset className="catalog-admin-fields catalog-admin-pack">
     <legend>{pack?.label ?? "New pack"}</legend>
@@ -460,14 +488,29 @@ function PackFields({ slot, pack, cost }: { slot: string; pack?: AdminPack; cost
     </select></label>
     <Field type="number" name={name("quantity")} label="Pack size in selected unit" initial={pack?.quantity ?? 1} />
     <Field type="number" name={name("stock")} label="Available packs" initial={pack?.stock} />
-    <Field name={name("cost")} label="Procurement cost per pack (₹)" initial={cost == null ? "" : (cost / 100).toFixed(2)} />
+    {rates && <>
+      <input type="hidden" name={name("previous_selling")} value={rates.selling ?? ""} />
+      <input type="hidden" name={name("previous_market")} value={rates.market ?? ""} />
+      <label>Selling price (₹)<input disabled={unavailable} name={name("selling")} inputMode="decimal" required={rates.selling != null}
+        defaultValue={rates.selling == null ? "" : rates.selling / 100} /></label>
+      <label>Market price (₹)<input disabled={unavailable} name={name("market")} inputMode="decimal"
+        defaultValue={rates.market == null ? "" : rates.market / 100} /></label>
+    </>}
+    <input type="hidden" name={name("previous_cost")} value={cost ?? ""} />
+    <Field name={name("cost")} label="Cost per pack (₹) · Private" initial={cost == null ? "" : (cost / 100).toFixed(2)} />
     <Field type="number" name={name("minimum_order")} label="Minimum packs per order" initial={pack?.minimum_order ?? 1} />
     <Field type="number" name={name("maximum_order")} label="Maximum packs per order" initial={pack?.maximum_order ?? 99} />
     <Check name={name("is_active")} label="Available for sale" checked={pack?.is_active ?? true} />
   </fieldset>;
 }
 
-export function ProductsTable({ products, categories, prices }: {
+const archiveDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+});
+
+export function ProductsTable({ products, categories, prices, archive, canDeletePermanently }: {
+  archive: { product_id: string; delete_after: string; protected: boolean }[] | null;
+  canDeletePermanently: boolean;
   products: AdminProduct[]; categories: AdminCategory[]; prices: Record<string, number>;
 }) {
   const [state, action, pending] = useActionState(saveProducts, {});
@@ -479,7 +522,31 @@ export function ProductsTable({ products, categories, prices }: {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => { if (state.success) setSelected([]); }, [state]);
-  const pageSize = 5;
+  const [deleting, startDelete] = useTransition();
+  const [notice, setNotice] = useState<{ error?: string; success?: string }>({});
+  const archived = status === "archived";
+  const retention = new Map(archive?.map(item => [item.product_id, item]));
+  const targets = archived ? products.filter(p => selected.includes(p.id)) : [];
+  const blocked = targets.length !== selected.length || targets.some(p =>
+    !p.archived_at || retention.get(p.id)?.protected !== false);
+  function permanentlyDelete() {
+    if (!canDeletePermanently || blocked || !targets.length || pending || deleting) return;
+    const count = targets.length + (targets.length === 1 ? " product" : " products");
+    const names = targets.slice(0, 10).map(p => p.display_name || p.name).join(", ");
+    if (!window.confirm(`Permanently delete ${count}?\n\n${names}${targets.length > 10 ? " and " + (targets.length - 10) + " more" : ""}\n\nTheir packs, prices and product listings will be removed. You cannot undo this.`)) return;
+    setNotice({});
+    startDelete(async () => {
+      try {
+        const result = await deleteArchivedProducts(targets.map(p => ({ id: p.id, archived_at: p.archived_at! })));
+        if (result.error) return setNotice(result);
+        setSelected([]);
+        setNotice({ success: count + " permanently deleted." });
+      } catch {
+        setNotice({ error: "Connection interrupted. Refresh to check the selection." });
+      }
+    });
+  }
+  const pageSize = 10;
   const categoryMap = new Map(categories.map(({ id, name, slug }) => [id, { name, slug }]));
   const price = (product: AdminProduct) => {
     const values = product.product_variants.flatMap(({ id, is_active }) => is_active && prices[id] != null ? [prices[id]] : []);
@@ -501,13 +568,14 @@ export function ProductsTable({ products, categories, prices }: {
     String(Boolean(product.is_seasonal)), String(product.featured), product.popular_rank ?? 99, product.seo_title, product.meta_description, orderedImages(product).join("\n"),
   ])]);
   function toggle(ids: string[], checked: boolean) {
+    setNotice({});
     setSelected((previous) => checked ? [...new Set([...previous, ...ids])] : previous.filter((id) => !ids.includes(id)));
   }
   return <>
     <div className="admin-tabbar" role="group" aria-label="Product availability">
       {[["", "Current products"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]].map(([value, label]) =>
         <button key={label} type="button" aria-pressed={status === value}
-          onClick={() => { setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
+          onClick={() => { setNotice({}); setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
     </div>
     <form className="admin-card catalog-admin-form admin-table-panel" action={action}>
       <div className="catalog-admin-toolbar admin-table-toolbar">
@@ -524,27 +592,44 @@ export function ProductsTable({ products, categories, prices }: {
           </select></label>
         <button className="admin-secondary" type="button" onClick={exportRows}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </div>
+      {archived && <>
+        <p>{archive
+          ? "Products are permanently deleted after 30 days. Cleanup runs hourly. Products linked to orders, inventory or open payments stay protected. Restore by setting the status to Active or Draft."
+          : "Permanent deletion is unavailable. You can still restore products by setting the status to Active or Draft."}</p>
+        <Notice state={notice} />
+      </>}
       {selected.length>0 && <div className="ops-bulk">
         <b>{selected.length} selected</b>
         {visible.length>shown.length && visible.length<=250 && <button type="button" className="admin-secondary" onClick={()=>setSelected(visible.map(p=>p.id))}>Select all {visible.length} results</button>}
-        {status!=="archived" && <DeleteButton kind="product" ids={selected} disabled={pending} onDone={()=>setSelected([])}/>}
+        {!archived ? <DeleteButton kind="product" ids={selected} disabled={pending} retentionEnabled={!!archive} onDone={()=>setSelected([])}/>
+          : canDeletePermanently && <>
+            <button type="button" className="admin-secondary ops-delete" onClick={permanentlyDelete}
+              disabled={blocked || pending || deleting || selected.length > 250}>
+              <Trash2 aria-hidden size={15} />{deleting ? "Deleting…" : "Delete permanently"}
+            </button>
+            {archive && blocked && <span role="alert">Deselect protected products or refresh the list.</span>}
+            {selected.length > 250 && <span role="alert">Choose up to 250 at a time.</span>}
+          </>}
         <button type="button" className="admin-secondary" onClick={()=>setSelected([])}>Clear selection</button>
       </div>}
       <input type="hidden" name="kind" value="availability" />
       {selected.map((id) => <input key={id} type="hidden" name="products" value={id} />)}
       <div className="catalog-admin-scroll"><table className="catalog-admin-table">
         <thead><tr><th><input type="checkbox" aria-label="Select products on this page" checked={allSelected} onChange={(event) => toggle(shown.map(({ id }) => id), event.target.checked)} /></th>
-          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>Availability</th><th>Status</th><th>Actions</th></tr></thead>
+          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>{archived ? "Delete after (IST)" : "Availability"}</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{shown.map((product) => {
           const image = orderedImages(product)[0];
           const currentPrice = price(product);
+          const expiry = retention.get(product.id);
           return <tr key={product.id}>
             <td><input type="checkbox" checked={selected.includes(product.id)} onChange={(event) => toggle([product.id], event.target.checked)} aria-label={`Select ${product.name}`} /></td>
             <td><div className="admin-table-product">{image && <img src={image} alt="" width={42} height={42} loading="lazy" />}
               <div><Link className="admin-text-link" href={`/admin/products/${product.id}`}>{product.display_name || product.name}</Link><small>{product.product_variants[0]?.sku ?? product.slug}</small></div></div></td>
             <td>{categoryMap.get(product.category_id)?.name ?? "—"}</td><td>{product.product_variants.length}</td>
             <td>{currentPrice === null ? "—" : formatter.format(currentPrice / 100)}</td>
-            <td>{sellable(product)?"Available":"Unavailable"}</td>
+            <td>{archived
+              ? !expiry ? "—" : expiry.protected ? "Protected" : archiveDate.format(new Date(expiry.delete_after))
+              : sellable(product) ? "Available" : "Unavailable"}</td>
             <td><span className="admin-status-pill" data-active={product.is_active}>{product.archived_at ? "Archived" : product.is_active ? "Active" : "Draft"}</span></td>
             <td><Link href={`/admin/products/${product.id}`} aria-label={`Edit ${product.name}`}>Edit</Link></td>
           </tr>;
@@ -560,8 +645,8 @@ export function ProductsTable({ products, categories, prices }: {
         </div>
       </div>
       {selected.length > 0 && <div className="catalog-admin-toolbar admin-table-toolbar">
-        <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
-        <button className="admin-primary" disabled={pending}>Apply status</button>
+        <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option>{!archived && <option value="archived">Archived</option>}</select></label>
+        <button className="admin-primary" disabled={pending || deleting}>Apply status</button>
       </div>}
       <Notice state={state} />
     </form>

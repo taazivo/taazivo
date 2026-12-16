@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { CmsOptionalActions, CmsAction, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
@@ -71,6 +73,7 @@ export default function CategoriesPage() {
     <div className="taazivo-home category-directory">
       <StorefrontService />
       <main>
+        {loading && <StoreLoader label="Loading categories" />}
         <section className="directory-hero" aria-labelledby="directory-title">
           <div className="directory-hero-copy">
             <span className="home-eyebrow"><LayoutGrid aria-hidden="true" /><CmsText page="categories" field="label">Browse Categories</CmsText></span>

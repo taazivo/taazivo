@@ -12,11 +12,13 @@ type Coverage = {
 export function LocalityFields({
   address,
   onClose,
+  onReadyChange,
   admin = false,
   store = false,
 }: {
   address?: Address;
   onClose?: () => void;
+  onReadyChange?: (ready:boolean) => void;
   admin?: boolean;
   store?: boolean;
 }) {
@@ -69,6 +71,7 @@ export function LocalityFields({
     };
   }, [pin, selected, store, retry]);
   const supported = !!area && data?.available && !checking && !error;
+  useEffect(()=>{ onReadyChange?.(!!supported); },[supported,onReadyChange]);
   const region =
     area ??
     (areas.every((a) => a.city === areas[0].city && a.state === areas[0].state)

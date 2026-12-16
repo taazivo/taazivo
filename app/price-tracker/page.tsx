@@ -1,5 +1,7 @@
 "use client";
 
+import { StoreLoader } from "@/components/StoreLoader";
+
 import { NavigationLink as Link } from "@/components/NavigationLink";
 
 import { CmsOptionalActions, CmsHeroPhoto, CmsText } from "@/components/WebsiteCms";
@@ -95,6 +97,7 @@ export default function PriceTracker() {
   return <div className="taazivo-home tracker-page">
     <StorefrontService />
     <main>
+        {loading && <StoreLoader label="Loading prices" />}
       <section className="tracker-lead" aria-labelledby="tracker-title">
         <div className="tracker-lead-copy">
           <span className="home-eyebrow"><TrendingUp aria-hidden="true" /><CmsText page="tracker" field="label">Track Daily Prices</CmsText></span>

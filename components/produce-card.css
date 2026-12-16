@@ -1,0 +1,109 @@
+.shop-product {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5% 6% 6%;
+  border-radius: 17px;
+  background: #fffefa;
+  box-shadow: 0 3px 14px #422d090a, 0 0 0 1px #423d2406;
+  color: #0c1117;
+  font-family: var(--font-body);
+}
+.shop-product-image {
+  display: block;
+  height: 59cqi;
+  margin-bottom: 2cqi;
+}
+.shop-product-image img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.shop-discount, .shop-favorite {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #084d0c;
+}
+.shop-discount {
+  top: 5%; left: 6%;
+  font-size: clamp(11px, 5.7cqi, 16px);
+  line-height: 1;
+  font-weight: 800;
+  background: #e4f5ca;
+  padding: .34em .62em;
+  gap: .18em;
+  border-radius: .7em;
+}
+.shop-discount.is-up { background: #fae0cd; color: #912f0a; }
+.shop-discount svg { width: 1em; height: 1em; }
+.shop-favorite { right: 2%; top: 1%; width: 40px; height: 40px; border: 0; background: transparent; }
+.shop-favorite svg { width: clamp(19px, 9cqi, 26px); height: auto; }
+.shop-favorite[aria-pressed="true"] { color: #b32b27; }
+.shop-product h3 {
+  margin: 0;
+  font: 800 clamp(15px, 7.6cqi, 22px)/1.2 var(--font-body);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.shop-product h3 a:hover { color: #1d7117; text-decoration: underline; }
+.shop-product-price {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 2.8cqi;
+  margin: 2.4cqi 0 7cqi;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.shop-product-price strong { font-size: clamp(18px, 9cqi, 27px); font-weight: 800; color: #147305; letter-spacing: -.035em; }
+.shop-product-price small { font-size: .73em; }
+.shop-product-price span {
+  font-size: clamp(12px, 5cqi, 15px);
+  font-weight: 500;
+  color: #52545b;
+  padding-left: 2.8cqi;
+  border-left: 1px solid #deded8;
+}
+.shop-buy, .shop-quantity, .shop-add { display: flex; align-items: center; justify-content: space-between; }
+.shop-buy { flex-wrap: wrap; margin-top: auto; gap: 6px; font-size: clamp(12px, 6cqi, 17px); font-weight: 750; }
+.shop-quantity, .shop-add { min-height: 38px; max-width: 100%; }
+.shop-quantity { border-radius: 30px; border: 1px solid #cddbbf; }
+.shop-quantity button, .shop-quantity select { border: 0; background: transparent; padding: 0; font: inherit; }
+.shop-quantity button { display: grid; place-items: center; color: #12580a; min-width: clamp(25px, 14cqi, 38px); min-height: 36px; }
+.shop-quantity button:disabled { opacity: .28; }
+.shop-quantity svg { width: 1.1em; height: 1.1em; }
+.shop-quantity label { display: flex; align-items: center; min-width: 0; position: relative; }
+.shop-quantity select { appearance: none; min-width: 0; padding: 7px 1em 7px 0; text-align: center; }
+.shop-quantity label svg { position: absolute; right: 0; width: 1em; pointer-events: none; }
+.shop-add {
+  justify-content: center;
+  gap: .36em;
+  border: 0;
+  background: #227a10;
+  color: white;
+  border-radius: 10px;
+  padding: 6px 6cqi;
+  font: inherit;
+}
+.shop-add svg { width: 1.12em; height: 1.12em; }
+.shop-add:hover:not(:disabled) { background: #155807; }
+.shop-add:disabled { background: #667360; }
+@container (min-width: 194px) {
+  .shop-product-price span { letter-spacing: -.018em; }
+  .shop-product-price[data-long-unit] { column-gap: 2cqi; }
+  .shop-product-price[data-long-unit] strong { font-size: clamp(17px, 8.4cqi, 27px); }
+  .shop-product-price[data-long-unit] small { font-size: .66em; }
+  .shop-product-price[data-long-unit] span { padding-left: 2cqi; font-size: clamp(11px, 4.7cqi, 15px); }
+}
+@container (max-width: 193px) {
+  .shop-product-price span { border: 0; padding: 0; width: 100%; }
+  .shop-add { padding-inline: 6px; gap: 3px; }
+  .shop-quantity select { field-sizing: content; }
+  .shop-buy { gap: 5px; }
+  .shop-quantity { flex: 1 1 auto; }
+  .shop-add { flex: 1 0 auto; }
+}
+@container (max-width: 154px) {
+  .shop-add svg { display: none; }
+}

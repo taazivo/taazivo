@@ -21,11 +21,8 @@ export function useStorefrontCatalog({ history = false, historyProduct = "", ref
 
   useEffect(() => {
     const controller = new AbortController();
-    const cached = catalogMemoryCache.get(query);
-    if (cached && cached.expiresAt > Date.now() && refreshMs === 0) {
-      setCatalog(cached.state);
-      return () => controller.abort();
-    }
+    // Paint a warm catalog immediately and refresh prices on every visit.
+    // Returning to an open tab after a staff update also checks the latest rates.
     let inFlight = false;
     const refresh = async () => {
       if (inFlight || controller.signal.aborted) return;
@@ -58,8 +55,14 @@ export function useStorefrontCatalog({ history = false, historyProduct = "", ref
       }
     };
     void refresh();
-    const timer = refreshMs ? window.setInterval(() => { if (!document.hidden) void refresh(); }, refreshMs) : undefined;
-    return () => { controller.abort(); window.clearInterval(timer); };
+    const refreshVisible = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener("visibilitychange", refreshVisible);
+    const timer = refreshMs ? window.setInterval(refreshVisible, refreshMs) : undefined;
+    return () => {
+      document.removeEventListener("visibilitychange", refreshVisible);
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, [query, refreshMs]);
 
   return catalog;

@@ -109,6 +109,7 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
   let saved = false;
   let imageUrls: string[] | undefined;
   let imageAlt: string[] | undefined;
+  let saveRates = false;
   const storage = auth.storage.from(catalogImageBucket);
   try {
     let entries: Record<string, unknown>[];
@@ -187,7 +188,21 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
           (stock && !/^\d{1,9}$/.test(stock)) || (cost && cost_paise === null)) {
           throw new Error(`Check the SKU, quantity, stock and cost for ${label || "the new pack"}.`);
         }
-        return { id, sku, label, unit, quantity, stock, minimum_order, maximum_order, cost_paise, is_active };
+        const rates: Record<string, number | null> = {};
+        for (const field of ["market", "selling"]) {
+          if (!form.has(`pack.${key}.${field}`)) continue;
+          const raw = get(field), old = get("previous_" + field);
+          const amount = raw ? parsePaise(raw) : null;
+          const previous = old ? Number(old) : null;
+          if ((raw && !amount) || (old && !Number.isSafeInteger(previous)) || (field === "selling" && old && !amount)) {
+            throw new Error("Check the " + field + " price for " + label + ".");
+          }
+          if (amount === previous) continue;
+          rates[field + "_paise"] = amount;
+          rates["previous_" + field] = previous;
+          saveRates = true;
+        }
+        return { id, sku, label, unit, quantity, stock, minimum_order, maximum_order, ...(get("previous_cost") === String(cost_paise ?? "") ? {} : {cost_paise}), is_active, ...rates };
       }).filter(Boolean);
       const additional_categories = form.getAll("additional_categories");
       if (variants.length > 40 || !additional_categories.every(isCmsId)) return { error: "Check the pack list and additional categories." };
@@ -207,7 +222,9 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
         is_active: on(form, "is_active"), is_seasonal: on(form, "is_seasonal") }];
     }
     if (!entries.length || entries.length > 250) return { error: "Submit between 1 and 250 products at a time." };
-    const result = imageAlt
+    const result = saveRates
+      ? await auth.rpc("taazivo_save_product_rates", { entry: entries[0], image_alt: imageAlt ?? null })
+      : imageAlt
       ? await auth.rpc("taazivo_save_product_with_media", { entry: entries[0], image_alt: imageAlt })
       : await auth.rpc("taazivo_save_products", { entries });
     if (imageAlt && result.error?.code === "PGRST202") return { error: "Apply the catalog media migration to save custom alternative text." };
@@ -222,13 +239,16 @@ export async function saveProducts(_: State, form: FormData): Promise<State> {
   }
 }
 
-export async function changeDailyPricing(day: string, version: number, entries: PriceEntry[], publish: boolean): Promise<State> {
+export async function changeDailyPricing(day: string, version: number, entries: PriceEntry[], publish: boolean, unified = false): Promise<State> {
   const auth = await catalogActionAccess();
   if (!auth) return { error: "Catalog access required." };
+  const valid = (value: unknown, min: number) => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= 100000000;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isSafeInteger(version) || version < 0 ||
-    !Array.isArray(entries) || entries.length > 1000 || entries.some((row) => !isCmsId(row.variant_id) ||
-      !Number.isSafeInteger(row.price_paise) || row.price_paise < 1 || row.price_paise > 100000000)) return { error: "Check the date and entered prices." };
-  const result = await auth.rpc("taazivo_change_daily_prices", {
+    !Array.isArray(entries) || entries.length > 1000 || entries.some(row => !row || !isCmsId(row.variant_id) ||
+      ((!unified || row.price_paise !== undefined) && !valid(row.price_paise, 1)) ||
+      (row.market_paise != null && !valid(row.market_paise, 1)) ||
+      (row.cost_paise != null && !valid(row.cost_paise, 0)))) return { error: "Check the date and entered prices." };
+  const result = await auth.rpc(unified ? "taazivo_daily_pack_rates" : "taazivo_change_daily_prices", {
     p_day: day, p_version: version, p_entries: entries, p_publish: publish,
   });
   if (result.error) return { error: errorMessage(result.error) };

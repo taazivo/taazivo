@@ -97,35 +97,6 @@
 .shop-sort-select .shop-sort-chevron { position: absolute; right: 8px; width: 14px; pointer-events: none; }
 
 .taazivo-shop .catalog-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
-.shop-product { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1fr); grid-template-rows: 93px 1fr auto; gap: 4px 8px; min-width: 0; min-height: 206px; padding: 9px 12px 8px; background: #fbfaf6; border: 1px solid #eeefe7; border-radius: 14px; box-shadow: 0 2px 5px #3b35100b; }
-.shop-product-image { grid-area: 1 / 1 / 2 / -1; width: 100%; height: 100%; min-width: 0; object-fit: contain; mix-blend-mode: multiply; }
-.shop-product-info { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; align-self: start; min-width: 0; }
-.shop-product-info h3 { font-size: 15px; letter-spacing: -.018em; }
-.shop-product-local { display: none; }
-.shop-product-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: #166414; line-height: 1.15; margin-top: 2px; }
-.shop-product-price strong { font-size: 23px; letter-spacing: -.035em; }
-.shop-product-price small { font-size: .64em; letter-spacing: -.025em; }
-.shop-product-price del { color: #50565d; font-size: 12px; }
-.shop-discount, .shop-saving { display: inline-flex; align-items: center; gap: 2px; font-weight: 800; border-radius: 99px; }
-.shop-discount { position: absolute; top: 7px; left: 10px; padding: 4px 9px; background: linear-gradient(#a5d62f, #388c0e 53%, #185809); color: #fff; font-size: 12px; line-height: 1; z-index: 1; }
-.shop-discount svg { width: 14px; height: 14px; }
-.shop-discount.is-up { background: #9e4a27; }
-.shop-saving { margin-top: 4px; padding: 2px 8px; color: #19470d; background: #e9f8bd; font-size: 11px; line-height: 1.15; white-space: nowrap; }
-.shop-favorite { position: absolute; top: 6px; right: 9px; z-index: 1; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fcfdf7d9; color: #1a5712; }
-.shop-favorite svg { width: 19px; height: 19px; }
-.shop-favorite[aria-pressed="true"] { color: #b32b27; }
-.shop-quantity { grid-column: 1; display: flex; align-items: center; justify-content: space-between; gap: 1px; width: max-content; max-width: 100%; min-height: 29px; padding-inline: 3px; border-radius: 99px; color: #141a14; border: 1px solid #b7cfb0; background: #f9fcf4; white-space: nowrap; font-size: 12px; font-weight: 750; }
-.shop-quantity :where(button, select) { border: 0; background: none; padding: 0; color: inherit; }
-.shop-quantity button { display: grid; place-items: center; min-width: 19px; height: 24px; color: #1c6a12; }
-.shop-quantity button:disabled { opacity: .35; cursor: default; }
-.shop-quantity button svg, .shop-quantity label svg { width: 14px; height: 14px; }
-.shop-quantity label { display: flex; align-items: center; position: relative; }
-.shop-quantity select { appearance: none; font: inherit; padding: 2px 10px 2px 3px; max-width: 100%; cursor: pointer; }
-.shop-quantity label svg { position: absolute; right: 0; pointer-events: none; width: 9px; }
-.shop-add { grid-column: 2; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 0; min-height: 29px; border-radius: 8px; color: #fff; background: linear-gradient(#509c05, #266e0d); font-size: clamp(10px, .84vw, 13px); line-height: 1; font-weight: 800; white-space: nowrap; }
-.shop-add:hover:not(:disabled) { background: #1e630e; }
-.shop-add:disabled { opacity: .6; cursor: default; }
-.shop-add svg { width: 16px; height: 16px; flex: none; }
 .taazivo-shop .catalog-pagination { margin-block: 14px 0; }
 .taazivo-shop .catalog-pagination .page-btn { height: 29px; min-width: 29px; }
 
@@ -202,41 +173,12 @@
   .shop-sort-select:focus-within { outline: 2px solid #4a9235; outline-offset: 3px; }
   .shop-sort-select .shop-sort-chevron { right: 4px; }
   .taazivo-shop .catalog-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
-  .shop-product { grid-template-columns: minmax(0, 46%) minmax(0, 1fr); grid-template-rows: minmax(65px, 1fr) auto; gap: 4px 4px; align-items: end; min-height: 108px; padding: 6px 5px; border-radius: 11px; box-shadow: none; }
-  .shop-product-image { grid-area: 1 / 1; height: 100%; max-height: 85px; }
-  .shop-product-info { grid-area: 1 / 2; align-self: center; }
-  .shop-product-info h3 { font-size: clamp(10px, 3vw, 17px); line-height: 1.03; }
-  .shop-product-local { display: block; font-size: clamp(9px, 2.35vw, 13px); line-height: 1.2; margin-top: 2px; }
-  .shop-product-price { margin-top: 4px; gap: 0 3px; }
-  .shop-product-price strong { font-size: clamp(13px, 4vw, 23px); }
-  .shop-product-price del { font-size: clamp(8px, 2.15vw, 12px); }
-  .shop-discount { top: 4px; left: 4px; padding: 3px 5px; font-size: clamp(8px, 2.55vw, 12px); }
-  .shop-discount svg { width: 11px; height: 11px; }
-  .shop-saving { font-size: clamp(7px, 2.38vw, 11px); padding: 2px 4px; margin-top: 2px; }
-  .shop-favorite { top: auto; bottom: 32px; right: auto; left: 2px; width: 24px; height: 24px; }
-  .shop-favorite svg { width: 14px; height: 14px; }
-  .shop-quantity { font-size: clamp(8.5px, 2.5vw, 12px); min-height: 24px; padding-inline: 1px; justify-self: center; }
-  .shop-quantity button { min-width: 13px; height: 21px; }
-  .shop-quantity button svg { width: 11px; height: 11px; }
-  .shop-quantity label svg { display: none; }
-  .shop-quantity select { padding: 0 1px; }
-  .shop-add { min-height: 24px; font-size: clamp(8px, 2.46vw, 13px); padding-inline: 2px; gap: 2px; border-radius: 6px; }
-  .shop-add svg { width: clamp(10px, 3vw, 16px); height: clamp(10px, 3vw, 16px); }
   .taazivo-shop .catalog-pagination { flex-wrap: wrap; margin-top: 9px; }
   .taazivo-shop .storefront-bottom-nav { border-radius: 17px 17px 0 0; }
   .taazivo-shop .storefront-bottom-nav svg { color: #135e10; }
   .shop-footer-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
   .shop-footer-grid > :first-child { grid-column: 1 / -1; }
 }
-
-@media (max-width: 350px) {
-  .shop-add svg { display: none; }
-  .shop-product { min-height: 104px; }
-  .shop-product-local { margin-top: 1px; }
-}
-
-.shop-product-image img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.shop-product-info h3 a:hover { color: #1d7117; text-decoration: underline; }
 
 
 .shop-footer-grid .shop-footer-toggle { display: none; }

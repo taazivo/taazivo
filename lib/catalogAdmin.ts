@@ -26,7 +26,11 @@ export type AdminPrice = {
   product_variant_id: string; price_paise: number; previous_price_paise?: number | null; effective_on: string;
   updated_at?: string; created_at?: string;
 };
-export type PriceEntry = { variant_id: string; price_paise: number };
+export type PriceEntry = {
+  variant_id: string; price_paise?: number;
+  market_paise?: number | null; previous_market?: number | null;
+  cost_paise?: number | null; previous_cost?: number | null;
+};
 export type PriceDraft = { version: number; entries: PriceEntry[] };
 type CatalogAuth = Awaited<ReturnType<typeof requireAdmin>>["auth"];
 
