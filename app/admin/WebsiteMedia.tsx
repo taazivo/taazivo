@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminConfirm } from "@/app/admin/AdminConfirm";
+
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { cmsCollections, cmsMediaPath, type CmsMedia } from "@/lib/cmsModel";
@@ -113,8 +115,9 @@ function MediaCard({ item }: { item: CmsMedia }) {
     });
   }
 
-  function archive() {
-    if (!window.confirm(`Archive ${item.file_name}? Drafts using it will need a replacement before publishing.`)) return;
+  const ask = useAdminConfirm();
+  async function archive() {
+    if (!await ask({ title: `Archive ${item.file_name}? Drafts using it will need a replacement before publishing.`, action: "Archive", destructive: true })) return;
     start(async () => {
       try { setFeedback(await archiveWebsiteMedia(item.id)); router.refresh(); }
       catch { setFeedback({ error: "Could not archive this image." }); }

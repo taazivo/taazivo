@@ -18,7 +18,7 @@ import { useStore } from "@/components/StoreProvider";
 import { StorefrontDialog, StorefrontService } from "@/components/StorefrontParts";
 import { useStorefrontCatalog } from "@/components/useStorefrontCatalog";
 import {
-  dateLabel, money, recordedPrices, productForPack, productName, productPhoto, selectedPack, unitName,
+  dateLabel, money, recordedPrices, productForPack, productName, productPhoto, selectedPack, marketComparison,
   type PriceHistoryRow, type StorefrontProduct,
 } from "@/lib/storefrontCatalog";
 import "../../home.css";
@@ -87,7 +87,7 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
   const count = Math.max(pack.minimum, Math.min(pack.maximum, quantity));
   const displayUnit = pack.label.replace(/^1\s+/, "");
   const price = pack.price;
-  const previous = pack.previousPrice;
+  const market = marketComparison(pack);
   const liked = wishlist.includes(product.id);
   const gallery = galleryFor(product);
   const photo = gallery.includes(selectedPhoto) ? selectedPhoto : gallery[0];
@@ -137,9 +137,11 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
         <p>{template?.description ? template.description.replaceAll("{description}", () => description).replaceAll("{product}", () => name) : description}</p>
         <CmsOptionalHeroAsset page="product" />
         <CmsOptionalActions page="product" />
-        <div className="product-price"><strong>₹{money(price)}<small>/{displayUnit}</small></strong>
-          {price !== previous && <del>₹{money(previous)}/{displayUnit}</del>}
-          {previous > price && <span>Save ₹{money(previous - price)}/{displayUnit}</span>}
+        <div className="product-price" aria-live="polite"><strong>₹{money(price)}<small>/{displayUnit}</small></strong>
+          {market && <div className="product-market">Market price: {market.price > price
+            ? <del>₹{money(market.price)}/{displayUnit}</del>
+            : <>₹{money(market.price)}/{displayUnit}</>}</div>}
+          {market && market.price > price && <span>Save ₹{money(market.price - price)}/{displayUnit}</span>}
         </div>
         <p className={pack.available ? "product-stock" : "product-stock unavailable"}>{pack.available && <CheckCircle2 />}{pack.available ? "In stock" : "Out of stock"}</p>
         <div className="product-options">
@@ -167,9 +169,9 @@ function ProductContent({ product, rows, related }: { product: StorefrontProduct
       <section className="product-panel product-history" aria-labelledby="product-history-title">
         <div className="product-panel-heading"><BarChart3 /><div><h2 id="product-history-title">Track Price History</h2><p>See how the price of {name} has changed over the last 7 recorded days.</p></div></div>
         <div className="product-history-grid">
-          <PriceTrendChart compact series={[{ name, points }]} unit={unitName(product)} title={`${name} price history`} />
+          <PriceTrendChart compact series={[{ name, points }]} unit={displayUnit} title={`${name} price history`} />
           {cheapest && <div className="product-history-facts">
-            <div><ArrowDown /><span><b>Lowest recorded price</b><strong>₹{money(cheapest.price)}/{unitName(product)}</strong></span></div>
+            <div><ArrowDown /><span><b>Lowest recorded price</b><strong>₹{money(cheapest.price)}/{displayUnit}</strong></span></div>
             <div><CalendarDays /><span><b>Lowest-price date</b><strong>{dateLabel.format(new Date(cheapest.date))}</strong></span></div>
           </div>}
         </div>

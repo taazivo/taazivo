@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminConfirm } from "@/app/admin/AdminConfirm";
+
 import Link from "next/link";
 import { useState, useTransition, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -57,9 +59,10 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
 
   useAdminUnsavedChanges(dirty);
 
-  function change(action: "save" | "publish" | "restore", revision?: string) {
-    if (action === "publish" && !window.confirm("Publish this saved draft to the Taazivo storefront?")) return;
-    if (action === "restore" && !window.confirm("Restore this revision as a new draft? This replaces any unsaved edits.")) return;
+  const ask = useAdminConfirm();
+  async function change(action: "save" | "publish" | "restore", revision?: string) {
+    if (action === "publish" && !await ask({ title: "Publish this saved draft to the Taazivo storefront?", action: "Publish" })) return;
+    if (action === "restore" && !await ask({ title: "Restore this revision as a new draft? This replaces any unsaved edits.", action: "Restore draft", destructive: true })) return;
     const links = [hero.primary, hero.secondary, ...Object.values(draft.slots), ...sections.map((section) => section.button)];
     if (action === "save" && links.some(({ href }) => href && !safeCmsLink(href.trim()))) {
       setResult({ error: "Enter a page path, anchor, HTTPS URL, email link or phone link for each destination." });
@@ -119,8 +122,9 @@ export function WebsiteEditor({ page, initial, version, liveVersion, media, revi
     </section>
     <div className="cms-studio-grid">
       <aside className="admin-card cms-fields cms-studio-sections" aria-label="Page sections">
-        <label className="cms-input">Page<select value={page.key} onChange={(event) => {
-          if (!dirty || window.confirm("Leave this page and discard unsaved edits?")) router.push(cmsEditorPath(event.target.value));
+        <label className="cms-input">Page<select value={page.key} onChange={async (event) => {
+          const next = cmsEditorPath(event.target.value);
+          if (!dirty || await ask({ title: "Discard unsaved edits?", action: "Discard", destructive: true })) router.push(next);
         }}>{cmsDocuments.map(({ key, title }) => <option key={key} value={key}>{title}</option>)}</select></label>
         <h2>Sections</h2>
         {[

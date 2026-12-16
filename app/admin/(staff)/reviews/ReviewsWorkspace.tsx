@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminConfirm } from "@/app/admin/AdminConfirm";
+
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { BulkList, SelectRow } from "../../BulkDelete";
@@ -122,8 +124,9 @@ export function ReviewsWorkspace({
     }
   }
 
-  function handleDelete(review: AdminReviewItem) {
-    if (!window.confirm(`Delete review by ${review.author_name || "this customer"}?`)) return;
+  const ask = useAdminConfirm();
+  async function handleDelete(review: AdminReviewItem) {
+    if (!await ask({ title: `Delete review by ${review.author_name || "this customer"}?`, action: "Delete", destructive: true })) return;
     setDeleteError("");
     setDeletingId(review.id);
     startDelete(async () => {

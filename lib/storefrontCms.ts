@@ -42,9 +42,9 @@ const heroes: Record<string, Partial<CmsHero>> = {
     primary: shop, secondary: explore, desktop: asset("farmers/hero.webp"),
   },
   about: {
-    label: "About Taazivo", heading: "Farm Fresh, Everyday at Your Doorstep",
-    description: "Taazivo brings you fresh fruits and vegetables from trusted sources, with everyday quality and fair, market-linked prices.",
-    desktop: asset("company/about-hero.webp"),
+    label: "About Taazivo", heading: "Farm Fresh, Every Day at Your Doorstep",
+    description: "Fresh fruits and vegetables from trusted sources, with quality you can count on and fair, market-linked prices.",
+    desktop: asset("shop/basket-hero.webp"),
   },
   contact: {
     heading: "Get in Touch with Taazivo",
@@ -73,8 +73,8 @@ const nativeSlots: Record<string, Record<string, CmsLink>> = {
     "delivery-heading": link("Order Tonight. Get Fresh Delivery Tomorrow."),
   },
   about: {
-    "story-heading": link("Our Story"), "values-heading": link("What We Believe In"),
-    "story-body": link("Taazivo started with a simple idea: make fresh, trustworthy fruits and vegetables accessible to every home. We source from trusted markets and verified suppliers while building direct relationships with growers, so shoppers can find quality produce at fair prices."),
+    "story-heading": link("Our Story"), "values-heading": link("Why Families Choose Taazivo"),
+    "story-body": link("Taazivo started with a simple idea. Buying fresh fruits and vegetables for your family should be as easy as choosing them at the market. You should know what’s in season, how much you’re getting and what it costs."),
   },
   contact: {
     "order-help-heading": link("Need Help with Your Order?"),

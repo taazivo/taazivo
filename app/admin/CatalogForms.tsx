@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminConfirm } from "@/app/admin/AdminConfirm";
+
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { deleteArchivedProducts } from "./deleteActions";
 import { BulkList, SelectRow, DeleteButton } from "./BulkDelete";
@@ -273,11 +275,12 @@ export function ProductForm({ product, categories, costs, catalogImages, prices,
     updateGallery(next);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const ask = useAdminConfirm();
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
-    const updates: string[] = [];
+    const updates = [];
     for (const slot of form.getAll("pack")) {
       const get = (field: string) => String(form.get(`pack.${slot}.${field}`) ?? "").trim();
       if (!get("id") && !get("label") && !get("sku")) continue;
@@ -291,11 +294,21 @@ export function ProductForm({ product, categories, costs, catalogImages, prices,
           return;
         }
         if ((input ? parsePaise(input) : null) !== (old ? Number(old) : null)) {
-          updates.push(get("sku") + " · " + field + " " + (input ? "₹" + input : "cleared"));
+          updates.push({
+            sku: get("sku") || get("label"),
+            label: field === "selling" ? "Selling price" : "Market price",
+            from: old ? "₹" + Number(old) / 100 : "Unset",
+            to: input ? "₹" + input : "Cleared",
+          });
         }
       }
     }
-    if (updates.length && !window.confirm("Save this product and publish these rates? Only selling prices affect checkout.\n\n" + updates.join("\n"))) return;
+    if (updates.length && !await ask({
+      title: "Publish price changes?",
+      description: "Saving this product updates the store. Only the selling price affects checkout.",
+      changes: updates,
+      action: "Save & publish",
+    })) return;
     let photoIndex = 0;
     form.set("gallery", JSON.stringify(gallery.map(({ path, file, alt }) => {
       if (file) {
@@ -529,11 +542,12 @@ export function ProductsTable({ products, categories, prices, archive, canDelete
   const targets = archived ? products.filter(p => selected.includes(p.id)) : [];
   const blocked = targets.length !== selected.length || targets.some(p =>
     !p.archived_at || retention.get(p.id)?.protected !== false);
-  function permanentlyDelete() {
+  const ask = useAdminConfirm();
+  async function permanentlyDelete() {
     if (!canDeletePermanently || blocked || !targets.length || pending || deleting) return;
     const count = targets.length + (targets.length === 1 ? " product" : " products");
     const names = targets.slice(0, 10).map(p => p.display_name || p.name).join(", ");
-    if (!window.confirm(`Permanently delete ${count}?\n\n${names}${targets.length > 10 ? " and " + (targets.length - 10) + " more" : ""}\n\nTheir packs, prices and product listings will be removed. You cannot undo this.`)) return;
+    if (!await ask({ title: `Permanently delete ${count}?`, description: `${names}${targets.length > 10 ? " and " + (targets.length - 10) + " more" : ""}\n\nTheir packs, prices and product listings will be removed. You cannot undo this.`, action: "Delete permanently", destructive: true })) return;
     setNotice({});
     startDelete(async () => {
       try {

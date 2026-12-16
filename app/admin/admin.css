@@ -379,7 +379,7 @@
 .admin-table-product img { flex: none; object-fit: contain; border-radius: 6px; background: #f3f5ef; }
 .admin-status-pill { display: inline-flex; align-items: center; width: fit-content; border-radius: 999px; padding: 3px 8px; font-size: .78rem; font-weight: 700; background: #eeefed; color: #485047; white-space: nowrap; }
 .admin-status-pill[data-active="true"] { background: #e6f2e1; color: #246327; }
-.admin-product-panels { display: grid; min-width: 0; padding: 0; border: 0; margin: 0; }
+.admin-product-panels { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; padding: 0; border: 0; margin: 0; }
 .admin-product-editor-grid { display: grid; grid-template-columns: minmax(0, 1.21fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .admin-product-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 :where(.admin-product-panels, .cms-studio-grid) [hidden] { display: none !important; }
@@ -564,3 +564,39 @@
 .order-pagination a[aria-current="page"] { background: var(--admin-tint); border-color: var(--admin-green); color: var(--admin-dark); }
 @media (max-width: 950px) { .order-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .order-kpi-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.admin-root .admin-confirm {
+  --accent: #105e47;
+  --tint: #e7f3eb;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #09291c30;
+  background: white;
+  color: #182d24;
+  padding: 0;
+  width: min(460px, 92vw);
+  max-height: 88dvh;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.admin-root .admin-confirm[data-danger="true"] { --accent: #ab3024; --tint: #fff0eb; }
+.admin-confirm::backdrop { background: #0e251e66; backdrop-filter: blur(3px); }
+.admin-confirm > div { padding: clamp(16px,4vw,24px); }
+.admin-confirm header, .admin-confirm li, .admin-confirm footer { display: flex; gap: 12px; align-items: center; }
+.admin-confirm header span, .admin-confirm header button {
+  display: grid; place-items: center; flex: none; border: 0; border-radius: 12px;
+  color: var(--accent); background: var(--tint); width: 40px; height: 40px;
+}
+.admin-confirm header button { margin-left: auto; cursor: pointer; background: white; color: #54685e; width: 34px; height: 34px; }
+.admin-confirm header button:hover { background: #f3f5f2; }
+.admin-confirm header h2 { font-size: 20px; line-height: 1.2; }
+.admin-root .admin-confirm p { color: #53675c; margin-top: 16px; white-space: pre-line; font-size: 15px; line-height: 1.5; }
+.admin-confirm ul { list-style: none; margin: 16px 0 0; background: #f4f8f4; border-radius: 12px; padding: 0 16px; max-height: 40dvh; overflow: auto; }
+.admin-confirm li { justify-content: space-between; padding: 12px 0; font-size: 14px; font-weight: 700; }
+.admin-confirm li + li { border-top: 1px solid #dbe7dd; }
+.admin-confirm li small, .admin-confirm li span + span { display: block; color: #51665a; font-weight: 400; }
+.admin-confirm li b { color: var(--accent); font-size: 17px; }
+.admin-confirm footer { justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
+.admin-confirm footer button { padding: 10px 16px; min-height: 42px; border-radius: 9px; font-size: 14px; cursor: pointer; }
+.admin-confirm footer .admin-primary { color: white; background: var(--accent); border-color: var(--accent); }
+.admin-confirm footer button:hover { filter: brightness(.94); }

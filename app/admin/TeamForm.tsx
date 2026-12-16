@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmedSubmit } from "@/app/admin/AdminConfirm";
+
 import { useActionState, useState } from "react";
 import { adminRoles, operationalModules } from "@/lib/adminPermissions";
 import type { TeamMember } from "@/lib/adminTeam";
@@ -18,16 +20,13 @@ export function TeamForm({
   const [extra,setExtra]=useState(modules);
   const baseRole=role==="store"?"order_manager":role==="field"?"delivery_agent":role;
   const [state, action, pending] = useActionState(saveTeamMember, {});
+  const confirmSubmit = useConfirmedSubmit(action, { title: "Suspend access to staff tools?", action: "Suspend", destructive: true });
   return (
     <form
       className="ops-split"
       action={action}
-      onSubmit={(event) => {
-        if (
-          new FormData(event.currentTarget).get("status") === "suspended" &&
-          !window.confirm("Suspend this employee’s access to staff tools?")
-        )
-          event.preventDefault();
+      onSubmit={event => {
+        if (new FormData(event.currentTarget).get("status") === "suspended") return confirmSubmit(event);
       }}
     >
       <section className="admin-card catalog-admin-form">

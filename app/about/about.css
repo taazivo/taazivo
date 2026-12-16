@@ -1,0 +1,101 @@
+.taazivo-home.about-page {
+  --paper: #fffefa;
+  --forest: #0c3510;
+  --accent: #288308;
+  --panel: linear-gradient(120deg, #fbfcf5, #f1f7e1);
+  --space: clamp(14px, 1.4vw, 24px);
+  color: #101f11;
+  font-size: clamp(14px, 1.35vw, 19px);
+}
+.about-page :is(h1,h2) { color: var(--forest); }
+.about-page h2 { font-size: 1.84em; }
+.about-page h3 { font-size: 1.06em; letter-spacing: -.025em; }
+.about-page p { color: #132014; line-height: 1.28; }
+.about-page svg { color: var(--accent); stroke-width: 1.8; }
+.about-intro { position: relative; isolation: isolate; background: linear-gradient(110deg, #fffef9, #f6f9e9); }
+.about-intro > svg { position: absolute; }
+.about-art, .about-art::before, .about-art .about-photo { position: absolute; inset: 0; }
+.about-art { left: 40%; z-index: -1; }
+.about-art::before, .about-art .about-photo { clip-path: url(#about-curve); }
+.about-art::before { content: ""; transform: translateX(-2%); background: #e1efba; }
+.about-art .about-photo { width: 100%; height: 100%; object-fit: cover; object-position: center 47%; }
+.about-art .about-brand { position: absolute; width: 18%; height: auto; left: 39%; top: 63%; filter: drop-shadow(0 0 2px #ffeab9) drop-shadow(0 0 5px #ffe3ae); }
+.about-lead { width: min(84.5%, 1280px); margin: auto; padding: 1em 0 1.3em; }
+.about-lead > div { width: 41%; }
+.about-tag { display: inline-block; font-weight: 800; color: var(--forest); background: #e1f3b8; padding: .12em .95em; border-radius: 99px; }
+.about-page .about-lead h1 { font-size: clamp(29px, 3.45vw, 53px); line-height: .99; letter-spacing: -.04em; margin: .21em 0 .26em; }
+.about-lead p { max-width: 36ch; font-size: 1.03em; }
+.about-promises { display: grid; grid-template-columns: repeat(3,1fr); margin: 1em 0 0 -1%; }
+.about-promises > div { display: grid; justify-items: center; text-align: center; gap: .33em; line-height: 1.14; }
+.about-promises > div + div { border-left: 1px solid #ccd2bc; }
+.about-promises svg { width: 2.35em; height: 2.35em; }
+.about-content { width: min(92%, 1390px); display: grid; gap: var(--space); margin: var(--space) auto; }
+.about-band { display: grid; grid-template-columns: 45% 1fr; background: var(--panel); border-radius: 2em; }
+.about-band > img, .about-steps img { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: inherit; }
+.about-band > img { aspect-ratio: 2.35; object-position: center top; }
+.about-band > div { padding: .8em 2em; align-self: center; }
+.about-band p { font-size: .94em; margin-top: .52em; }
+#our-story-title, .about-page .about-heading { display: flex; gap: .66em; align-items: center; }
+#our-story-title::after, .about-heading::before, .about-heading::after, #about-sources::after {
+  content: ""; width: 2em; height: 2px; background: var(--accent);
+}
+.about-heading { justify-content: center; text-align: center; margin-bottom: .36em; }
+.about-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.25em; }
+.about-steps article { position: relative; display: grid; grid-template-columns: 54% 1fr; border-radius: 1.45em; padding: .32em; background: var(--panel); }
+.about-steps img { aspect-ratio: 1.12; border-radius: 1.13em; object-position: center 12%; }
+.about-steps article div { align-self: center; padding: .45em .36em .45em 1em; }
+.about-steps svg { width: 2.1em; height: 2.1em; margin-bottom: .25em; }
+.about-steps p, .about-highlights p { font-size: max(12px,.81em); margin-top: .52em; }
+.about-steps .about-next { position: absolute; top: 50%; left: calc(100% + 1.125em); transform: translate(-50%,-50%); background: #ebf6cd; padding: .18em; border-radius: 50%; width: 1.58em; height: 1.58em; stroke-width: 2.6; }
+.about-highlights { display: grid; grid-template-columns: repeat(4,1fr); gap: 1.1em; }
+.about-highlights > div { background: #f4f8e7; border-radius: 1.1em; display: flex; gap: 1em; align-items: flex-start; padding: .9em; }
+.about-highlights svg { width: 2.85em; height: 2.85em; flex: none; stroke-width: 1.65; }
+.about-highlights h3 { font-size: 1em; }
+.about-sourcing { grid-template-columns: 53% 1fr; }
+.about-sourcing > img { aspect-ratio: 3.14; object-position: center 52%; }
+.about-sourcing > div { padding: 1em 1.5em; }
+.about-sourcing h2 { font-size: 1.62em; }
+#about-sources::after { display: block; margin-top: .35em; width: 1.5em; }
+.about-strip { background: #eff6da; border-radius: 1.1em; gap: 0; padding: .75em 0; }
+.about-strip > div { background: none; border-radius: 0; padding: 0 1.35em; align-items: center; }
+.about-strip > div + div { border-left: 1px solid #adbc97; }
+.about-strip svg { width: 2.45em; height: 2.45em; }
+.about-strip p { margin-top: .25em; }
+
+@media (max-width: 1000px) {
+  .about-lead { width: 92%; }
+  .about-lead p { max-width: 95%; }
+  .about-lead > div { width: 43%; }
+  .about-highlights { grid-template-columns: 1fr 1fr; gap: .7em; }
+  .about-strip > div:nth-child(odd) { border-left: 0; }
+  .about-steps article { grid-template-columns: 1fr; }
+  .about-steps img { aspect-ratio: 1.5; object-position: top; }
+  .about-steps article div { padding: .8em; align-self: start; }
+  .about-steps article div svg { float: left; margin-right: .55em; }
+  .about-band > div { padding: 1.2em; }
+}
+@media (max-width: 760px) {
+  .about-page h2 { font-size: clamp(20px, 4.8vw, 25px); }
+  .about-lead { padding: 0 0 1em; }
+  .about-lead > div:first-child { width: 56%; padding: 1.3em 0; }
+  .about-lead .about-promises { width: 100%; margin: 0; font-size: .9em; }
+  .about-page .about-lead h1 { font-size: clamp(19px, 5.64vw, 38px); margin: .45em 0; }
+  .about-tag { font-size: .85em; }
+  .about-lead p { font-size: clamp(12px, 3vw, 16px); }
+  .about-art { left: 56%; bottom: 6.1em; }
+  .about-art .about-brand { display: none; }
+  .about-band, .about-steps { grid-template-columns: 1fr; }
+  .about-band { border-radius: 1.35em; }
+  .about-band > img { aspect-ratio: 2.2; }
+  .about-band p { font-size: 1em; line-height: 1.43; }
+  .about-heading::before, .about-heading::after { width: 1.2em; }
+  .about-steps { gap: 1.35em; }
+  .about-steps article { grid-template-columns: 44% 1fr; }
+  .about-steps img { aspect-ratio: 1.18; }
+  .about-steps article div { align-self: center; }
+  .about-steps article div svg { float: none; }
+  .about-steps .about-next { top: calc(100% + .675em); left: 50%; transform: translate(-50%,-50%) rotate(90deg); }
+  .about-highlights > div { flex-direction: column; gap: .55em; padding: .9em; }
+  .about-strip > div { align-items: center; text-align: center; padding: .4em; }
+  .about-highlights svg { width: 2.25em; height: 2.25em; }
+}

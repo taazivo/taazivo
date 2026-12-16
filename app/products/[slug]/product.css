@@ -17,10 +17,10 @@
 .product-zoom { top: auto; bottom: .58em; }
 .product-summary h1 { font-size: calc(34 * var(--home-scale)); letter-spacing: -.042em; }
 .product-summary > p { margin-top: .4em; max-width: 35em; line-height: 1.32; }
-.product-price { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .8em; margin-top: .45em; }
+.product-price { display: flex; align-items: center; flex-wrap: wrap; gap: .4em .8em; margin-top: .45em; }
 .product-price strong { font-size: calc(33 * var(--home-scale)); line-height: 1; color: #176810; letter-spacing: -.03em; }
 .product-price small { font-size: .62em; }
-.product-price del { color: #6b706b; font-size: 1.06em; }
+.product-market { color: #575f57; font-size: .96em; }
 .product-price > span { color: #16470b; background: #e7f7c8; border-radius: 99px; padding: .29em .73em; font-size: .9em; font-weight: 800; }
 .product-stock { display: flex; align-items: center; gap: .4em; color: #165e13; font-weight: 800; }
 .product-summary .product-stock { margin-block: 1em .6em; }

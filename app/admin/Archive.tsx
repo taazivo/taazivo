@@ -1,4 +1,6 @@
 "use client";
+
+import { useConfirmedSubmit } from "@/app/admin/AdminConfirm";
 import { useActionState } from "react";
 import { archiveRecord } from "./orderActions";
 
@@ -12,18 +14,12 @@ export function Archive({
   blocked?: boolean;
 }) {
   const [state, action, pending] = useActionState(archiveRecord, {});
+  const confirmSubmit = useConfirmedSubmit(action, { title: `Archive this ${kind}?`, description: "Historical records will be retained.", action: "Archive", destructive: true });
   return (
     <form
       action={action}
       className="catalog-admin-toolbar"
-      onSubmit={(event) => {
-        if (
-          !confirm(
-            `Archive this ${kind} from the dashboard? Historical records will be retained.`,
-          )
-        )
-          event.preventDefault();
-      }}
+      onSubmit={confirmSubmit}
     >
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="id" value={id} />

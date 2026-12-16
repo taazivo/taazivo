@@ -140,7 +140,7 @@
   & #catalog-product-form {margin-top:0;gap:0}
   & #catalog-product-form .admin-product-editor-grid>.catalog-admin-form {display:grid;gap:12px;align-content:start;min-width:0}
   & #catalog-product-form :is(.admin-product-info,.admin-product-media,.admin-product-visibility){grid-column:auto;grid-row:auto;align-content:start}
-  & #catalog-product-form .catalog-admin-pack {grid-template-columns:repeat(2,minmax(0,1fr))}
+  & #catalog-product-form .catalog-admin-pack {grid-template-columns:repeat(auto-fit,minmax(min(100%, 205px),1fr))}
   & #catalog-product-form .admin-product-info {gap:14px 20px}
   & .ops-thumbnails {display:flex;gap:8px;overflow:auto;max-width:100%}
   & .ops-thumbnails button {flex:none;padding:3px;background:var(--admin-bg);border-radius:6px;border:1px solid var(--admin-border)}

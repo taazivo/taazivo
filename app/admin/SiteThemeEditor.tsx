@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminConfirm } from "@/app/admin/AdminConfirm";
+
 import { useState, useTransition } from "react";
 import { type CmsDocument, cmsImageRef, cmsImageUrl } from "@/lib/cmsModel";
 import { defaultSiteDescription, defaultSiteTitle, normalizeSiteTheme, themeColors, themeFonts, themeRadii } from "@/lib/siteTheme";
@@ -31,8 +33,9 @@ export function SiteThemeEditor({ initial, initialVersion, published, images }: 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   useAdminUnsavedChanges(dirty);
 
-  function change(action: "save" | "publish") {
-    if (action === "publish" && !window.confirm("Publish these theme and SEO settings to the storefront?")) return;
+  const ask = useAdminConfirm();
+  async function change(action: "save" | "publish") {
+    if (action === "publish" && !await ask({ title: "Publish these theme and SEO settings to the storefront?", action: "Publish" })) return;
     setMessage({});
     start(async () => {
       const result = await changeWebsite("theme", version, action, draft);

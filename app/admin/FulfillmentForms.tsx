@@ -1,5 +1,7 @@
 "use client";
 
+import { useConfirmedSubmit } from "@/app/admin/AdminConfirm";
+
 import { useActionState, useEffect, useState } from "react";
 import { adjustStock, approveShortage, receivePurchase, saveAgent, savePacking, saveSupplier, saveWastage } from "./fulfillmentActions";
 import { baseQuantity, type AgentProfile, type InventoryPack, type PackingOrder, type PackingLine, type ProcurementLine, type Supplier } from "@/lib/fulfillmentModel";
@@ -103,11 +105,16 @@ export function PackingChecklist({order}:{order:PackingOrder}) {
 
 export function ShortageApproval({order,line}:{order:string;line:PackingLine}) {
   const [state,action,pending]=useActionState(approveShortage,{});
-  return <form className="catalog-admin-toolbar" action={action}>
+  const confirmSubmit = useConfirmedSubmit(action, {
+    title: "Approve fewer packs?",
+    description: "The prepaid difference will be flagged for a refund.",
+    action: "Approve adjustment",
+  });
+  return <form onSubmit={confirmSubmit} className="catalog-admin-toolbar" action={action}>
     <input type="hidden" name="order" value={order}/><input type="hidden" name="pack" value={line.variant_id}/>
     <input type="hidden" name="quantity" value={line.packed_quantity??0}/><input type="hidden" name="issue" value={line.issue}/>
     <span>{line.product_name} · {line.packed_quantity} of {line.quantity} packs · {line.issue}</span>
-    <button className="admin-secondary" disabled={pending} onClick={(event)=>{if(!window.confirm("Approve fewer packs and flag the prepaid difference for refund?"))event.preventDefault();}}>Approve quantity adjustment</button>
+    <button className="admin-secondary" disabled={pending}>Approve quantity adjustment</button>
     <FulfillmentNotice state={state}/>
   </form>;
 }
