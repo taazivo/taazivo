@@ -50,7 +50,7 @@ export function DailyPricing({ rows, date, today, draft, last }: {last:string; r
     (!status || (status === "due" ? row.available && row.current == null : status === "changed" ? changes.includes(row) : !row.available)) &&
     [row.name, row.sku, row.label].some((text) => text.toLowerCase().includes(search.trim().toLowerCase())));
   const categories = [...new Set(rows.map(({ category }) => category))].filter(Boolean);
-  const pageSize = 5;
+  const pageSize = 10;
   const lastPage = Math.max(1, Math.ceil(visible.length / pageSize));
   const selectedPage = Math.min(page, lastPage);
   const shown = visible.slice((selectedPage - 1) * pageSize, selectedPage * pageSize);

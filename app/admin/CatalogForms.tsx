@@ -515,7 +515,7 @@ export function ProductsTable({ products, categories, prices }: {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => { if (state.success) setSelected([]); }, [state]);
-  const pageSize = 5;
+  const pageSize = 10;
   const categoryMap = new Map(categories.map(({ id, name, slug }) => [id, { name, slug }]));
   const price = (product: AdminProduct) => {
     const values = product.product_variants.flatMap(({ id, is_active }) => is_active && prices[id] != null ? [prices[id]] : []);
