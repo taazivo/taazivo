@@ -33,19 +33,24 @@ export function DeleteButton({
   onDone,
   name,
   disabled,
+  retentionEnabled,
 }: {
   kind: DeleteKind;
   ids: string[];
   onDone?: () => void;
   name?: string;
   disabled?: boolean;
+  retentionEnabled?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [message, setMessage] = useState("");
   function remove() {
+    const warning = kind === "product" && retentionEnabled
+      ? "Products move to Archived and leave the store. Restore them within 30 days before automatic permanent deletion. Protected records are kept."
+      : details[kind];
     if (
       !window.confirm(
-        `Delete ${name || ids.length + " " + (ids.length === 1 ? kind : plural[kind])}?\n\n${details[kind]}`,
+        `Delete ${name || ids.length + " " + (ids.length === 1 ? kind : plural[kind])}?\n\n${warning}`,
       )
     )
       return;

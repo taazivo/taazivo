@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import { deleteArchivedProducts } from "./deleteActions";
 import { BulkList, SelectRow, DeleteButton } from "./BulkDelete";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Download, ImagePlus, Plus, Trash2 } from "lucide-react";
@@ -503,7 +504,13 @@ function PackFields({ slot, pack, cost, rates, unavailable }: {
   </fieldset>;
 }
 
-export function ProductsTable({ products, categories, prices }: {
+const archiveDate = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit",
+});
+
+export function ProductsTable({ products, categories, prices, archive, canDeletePermanently }: {
+  archive: { product_id: string; delete_after: string; protected: boolean }[] | null;
+  canDeletePermanently: boolean;
   products: AdminProduct[]; categories: AdminCategory[]; prices: Record<string, number>;
 }) {
   const [state, action, pending] = useActionState(saveProducts, {});
@@ -515,6 +522,30 @@ export function ProductsTable({ products, categories, prices }: {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => { if (state.success) setSelected([]); }, [state]);
+  const [deleting, startDelete] = useTransition();
+  const [notice, setNotice] = useState<{ error?: string; success?: string }>({});
+  const archived = status === "archived";
+  const retention = new Map(archive?.map(item => [item.product_id, item]));
+  const targets = archived ? products.filter(p => selected.includes(p.id)) : [];
+  const blocked = targets.length !== selected.length || targets.some(p =>
+    !p.archived_at || retention.get(p.id)?.protected !== false);
+  function permanentlyDelete() {
+    if (!canDeletePermanently || blocked || !targets.length || pending || deleting) return;
+    const count = targets.length + (targets.length === 1 ? " product" : " products");
+    const names = targets.slice(0, 10).map(p => p.display_name || p.name).join(", ");
+    if (!window.confirm(`Permanently delete ${count}?\n\n${names}${targets.length > 10 ? " and " + (targets.length - 10) + " more" : ""}\n\nTheir packs, prices and product listings will be removed. You cannot undo this.`)) return;
+    setNotice({});
+    startDelete(async () => {
+      try {
+        const result = await deleteArchivedProducts(targets.map(p => ({ id: p.id, archived_at: p.archived_at! })));
+        if (result.error) return setNotice(result);
+        setSelected([]);
+        setNotice({ success: count + " permanently deleted." });
+      } catch {
+        setNotice({ error: "Connection interrupted. Refresh to check the selection." });
+      }
+    });
+  }
   const pageSize = 10;
   const categoryMap = new Map(categories.map(({ id, name, slug }) => [id, { name, slug }]));
   const price = (product: AdminProduct) => {
@@ -537,13 +568,14 @@ export function ProductsTable({ products, categories, prices }: {
     String(Boolean(product.is_seasonal)), String(product.featured), product.popular_rank ?? 99, product.seo_title, product.meta_description, orderedImages(product).join("\n"),
   ])]);
   function toggle(ids: string[], checked: boolean) {
+    setNotice({});
     setSelected((previous) => checked ? [...new Set([...previous, ...ids])] : previous.filter((id) => !ids.includes(id)));
   }
   return <>
     <div className="admin-tabbar" role="group" aria-label="Product availability">
       {[["", "Current products"], ["active", "Active"], ["draft", "Draft"], ["archived", "Archived"]].map(([value, label]) =>
         <button key={label} type="button" aria-pressed={status === value}
-          onClick={() => { setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
+          onClick={() => { setNotice({}); setStatus(value); setPage(1); setSelected([]); }}>{label}</button>)}
     </div>
     <form className="admin-card catalog-admin-form admin-table-panel" action={action}>
       <div className="catalog-admin-toolbar admin-table-toolbar">
@@ -560,27 +592,44 @@ export function ProductsTable({ products, categories, prices }: {
           </select></label>
         <button className="admin-secondary" type="button" onClick={exportRows}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </div>
+      {archived && <>
+        <p>{archive
+          ? "Products are permanently deleted after 30 days. Cleanup runs hourly. Products linked to orders, inventory or open payments stay protected. Restore by setting the status to Active or Draft."
+          : "Permanent deletion is unavailable. You can still restore products by setting the status to Active or Draft."}</p>
+        <Notice state={notice} />
+      </>}
       {selected.length>0 && <div className="ops-bulk">
         <b>{selected.length} selected</b>
         {visible.length>shown.length && visible.length<=250 && <button type="button" className="admin-secondary" onClick={()=>setSelected(visible.map(p=>p.id))}>Select all {visible.length} results</button>}
-        {status!=="archived" && <DeleteButton kind="product" ids={selected} disabled={pending} onDone={()=>setSelected([])}/>}
+        {!archived ? <DeleteButton kind="product" ids={selected} disabled={pending} retentionEnabled={!!archive} onDone={()=>setSelected([])}/>
+          : canDeletePermanently && <>
+            <button type="button" className="admin-secondary ops-delete" onClick={permanentlyDelete}
+              disabled={blocked || pending || deleting || selected.length > 250}>
+              <Trash2 aria-hidden size={15} />{deleting ? "Deleting…" : "Delete permanently"}
+            </button>
+            {archive && blocked && <span role="alert">Deselect protected products or refresh the list.</span>}
+            {selected.length > 250 && <span role="alert">Choose up to 250 at a time.</span>}
+          </>}
         <button type="button" className="admin-secondary" onClick={()=>setSelected([])}>Clear selection</button>
       </div>}
       <input type="hidden" name="kind" value="availability" />
       {selected.map((id) => <input key={id} type="hidden" name="products" value={id} />)}
       <div className="catalog-admin-scroll"><table className="catalog-admin-table">
         <thead><tr><th><input type="checkbox" aria-label="Select products on this page" checked={allSelected} onChange={(event) => toggle(shown.map(({ id }) => id), event.target.checked)} /></th>
-          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>Availability</th><th>Status</th><th>Actions</th></tr></thead>
+          <th>Product / SKU</th><th>Category</th><th>Packs</th><th>Price / pack</th><th>{archived ? "Delete after (IST)" : "Availability"}</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{shown.map((product) => {
           const image = orderedImages(product)[0];
           const currentPrice = price(product);
+          const expiry = retention.get(product.id);
           return <tr key={product.id}>
             <td><input type="checkbox" checked={selected.includes(product.id)} onChange={(event) => toggle([product.id], event.target.checked)} aria-label={`Select ${product.name}`} /></td>
             <td><div className="admin-table-product">{image && <img src={image} alt="" width={42} height={42} loading="lazy" />}
               <div><Link className="admin-text-link" href={`/admin/products/${product.id}`}>{product.display_name || product.name}</Link><small>{product.product_variants[0]?.sku ?? product.slug}</small></div></div></td>
             <td>{categoryMap.get(product.category_id)?.name ?? "—"}</td><td>{product.product_variants.length}</td>
             <td>{currentPrice === null ? "—" : formatter.format(currentPrice / 100)}</td>
-            <td>{sellable(product)?"Available":"Unavailable"}</td>
+            <td>{archived
+              ? !expiry ? "—" : expiry.protected ? "Protected" : archiveDate.format(new Date(expiry.delete_after))
+              : sellable(product) ? "Available" : "Unavailable"}</td>
             <td><span className="admin-status-pill" data-active={product.is_active}>{product.archived_at ? "Archived" : product.is_active ? "Active" : "Draft"}</span></td>
             <td><Link href={`/admin/products/${product.id}`} aria-label={`Edit ${product.name}`}>Edit</Link></td>
           </tr>;
@@ -596,8 +645,8 @@ export function ProductsTable({ products, categories, prices }: {
         </div>
       </div>
       {selected.length > 0 && <div className="catalog-admin-toolbar admin-table-toolbar">
-        <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option><option value="archived">Archived</option></select></label>
-        <button className="admin-primary" disabled={pending}>Apply status</button>
+        <label>Product status<select name="availability" required defaultValue=""><option value="" disabled>Choose status</option><option value="active">Active</option><option value="draft">Draft</option>{!archived && <option value="archived">Archived</option>}</select></label>
+        <button className="admin-primary" disabled={pending || deleting}>Apply status</button>
       </div>}
       <Notice state={state} />
     </form>
