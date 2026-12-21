@@ -63,3 +63,13 @@
 @media (min-width: 768px) {
   .prepaid-options:has(.prepaid-qr) .prepaid-upi-app { display: none; }
 }
+
+.upi-methods { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; margin-block: 16px; }
+.upi-methods .prepaid-qr { margin: 0; justify-items: center; max-width: 100%; }
+.upi-methods .prepaid-qr img { max-width: 100%; height: auto; }
+.upi-recipient { display: grid; gap: 8px; justify-items: start; flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.upi-recipient > span { user-select: all; }
+.upi-recipient .home-text-link { min-height: 44px; }
+@media (max-width: 600px) {
+  .upi-methods { justify-content: center; }
+}

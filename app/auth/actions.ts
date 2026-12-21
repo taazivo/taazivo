@@ -1,7 +1,7 @@
 "use server";
 
 import { emailFeedback } from "@/lib/authFeedback";
-import type { AuthError } from "@supabase/supabase-js";
+import { createClient, type AuthError } from "@supabase/supabase-js";
 import { accountDetails, accountUnavailable as unavailable, readAccount, type AccountSummary } from "@/lib/accountProfile";
 import { storefrontAuth, storefrontOrigin } from "@/lib/storefrontAuth";
 import { profileName, profilePhone } from "@/lib/profileFields";
@@ -76,6 +76,10 @@ export async function submitAccount(mode: AccountMode | "resend", form: FormData
       case "reset": {
         const { data } = await auth.auth.getUser();
         if (!data.user) return { error: "Your reset session has expired. Request a new link." };
+        const expectedEmail = String(form.get("expectedEmail") ?? "").trim().toLowerCase();
+        if (!expectedEmail || expectedEmail !== data.user.email?.toLowerCase()) {
+          return { error: "The signed-in account changed. Request a new password link." };
+        }
         if (password !== form.get("confirmPassword")) return { error: "The passwords do not match." };
         const { error } = await auth.auth.updateUser({ password });
         return error ? authError(error, "Could not update your password.") : { ...await accountDetails(auth, data.user), message: "Your password has been updated." };
@@ -94,5 +98,27 @@ export async function signOutAccount(): Promise<AccountResult> {
     return error ? authError(error, "Could not sign out. Try again.") : { message: "You’re signed out." };
   } catch {
     return { error: unavailable };
+  }
+}
+
+// Verify the address before changing browser sessions, even if another account is signed in.
+export async function acceptEmailSession(email: string, access: string, refresh: string) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
+  if (!url || !key || !email || !access || !refresh || email.length > 254 ||
+      access.length > 16384 || refresh.length > 1024) return "invalid";
+  try {
+    const isolated = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: { user } } = await isolated.auth.getUser(access);
+    if (!user?.email_confirmed_at || !user.email) return "invalid";
+    if (user.email.toLowerCase() !== email.trim().toLowerCase()) return "mismatch";
+    const { data: { session } } = await isolated.auth.refreshSession({ refresh_token: refresh });
+    if (!session || session.user.id !== user.id) return "invalid";
+    const auth = await storefrontAuth();
+    if (!auth) return "invalid";
+    const { error } = await auth.auth.setSession(session);
+    return error ? "invalid" : "ready";
+  } catch {
+    return "invalid";
   }
 }

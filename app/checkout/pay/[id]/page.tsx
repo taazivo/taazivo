@@ -1,5 +1,5 @@
 import {paymentIntent} from "@/lib/prepaid";
-import {CopyMerchant} from "./CopyMerchant";
+import { UpiMethods } from "../../UpiMethods";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
@@ -132,23 +132,8 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
               Your order will be created and confirmed as soon as we verify your payment. Pay early enough for
               verification before {deadline} IST.
             </p>
-            {session.app_enabled && (
-              <a href={upiUri} className="home-button home-primary prepaid-upi-app">
-                Open UPI app
-              </a>
-            )}
-            {qr && (
-              <div className="prepaid-qr">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qr} alt="Scan to pay the exact total via UPI" width={240} height={240} />
-                <a className="home-text-link" href={qr} download="taazivo-upi-qr.png">
-                  Save QR
-                </a>
-              </div>
-            )}
-            <p>
-              Merchant UPI ID <strong>{session.merchant_id}</strong> <CopyMerchant value={session.merchant_id}/>
-            </p>
+            <UpiMethods uri={session.app_enabled ? upiUri : ""} qr={qr} id={session.merchant_id}
+              name={session.merchant_name} paise={session.total_paise} />
           </section>
           <ConfirmPaymentForm
             sessionId={session.id}

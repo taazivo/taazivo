@@ -15,6 +15,7 @@ import { StorefrontSearch } from "@/components/StorefrontParts";
 import { StorefrontLocation } from "@/components/StorefrontLocation";
 import { StorefrontAccount, type AccountNotice } from "@/components/StorefrontAccount";
 import { CmsLogo, CmsSections, useWebsiteCms } from "@/components/WebsiteCms";
+import { readEmailLink } from "@/lib/emailLink";
 import { SiteLogo } from "@/components/SiteLogo";
 
 type Panel = "location" | "search" | "account";
@@ -34,10 +35,9 @@ export function SiteFrame({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const notice = url.searchParams.get("account");
-    if (notice !== "confirmed" && notice !== "reset" && notice !== "link-error") return;
-    url.searchParams.delete("account");
-    window.history.replaceState(null, "", url);
+    const notice = readEmailLink(url);
+    if (!notice) return;
+    window.history.replaceState(window.history.state, "", url);
     setAccountNotice(notice);
     setPanel("account");
   }, []);

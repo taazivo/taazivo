@@ -4,11 +4,12 @@ import { useEffect, useId, useRef, useState, type ComponentProps, type FormEvent
 import { ArrowRight, Crown, Eye, EyeOff, Headset, Heart, LayoutGrid, LockKeyhole, LogOut, Mail, MapPin, Package, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getAccount, signOutAccount, submitAccount, type AccountMode, type AccountResult } from "@/app/auth/actions";
+import type { EmailSession } from "@/lib/emailLink";
+import { acceptEmailSession, getAccount, signOutAccount, submitAccount, type AccountMode, type AccountResult } from "@/app/auth/actions";
 import { StorefrontDialog } from "@/components/StorefrontParts";
 import { adminRoles } from "@/lib/adminPermissions";
 
-export type AccountNotice = "confirmed" | "reset" | "link-error";
+export type AccountNotice = EmailSession | "confirmed" | "reset" | "link-error";
 
 const forms = {
   login: { title: "Sign in to Taazivo", subtitle: "Access your orders, saved addresses and faster checkout.", action: "Sign in" },
@@ -42,7 +43,8 @@ function AccountInput({ title, icon: Icon, type, ...input }: ComponentProps<"inp
 }
 
 export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice | null; onClose: () => void }) {
-  const [mode, setMode] = useState<AccountMode>(notice === "reset" ? "reset" : "login");
+  const [link, setLink] = useState(typeof notice === "object" ? notice : null);
+  const [mode, setMode] = useState<AccountMode>(notice === "reset" ? "reset" : notice === "link-error" ? "forgot" : "login");
   const sending = useRef(false);
   const [verify, setVerify] = useState(false);
   const [remaining, setRemaining] = useState(0);
@@ -52,15 +54,20 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<AccountResult>(
-    notice === "link-error" ? { error: "This link expired or could not be verified. Sign in or request a new reset link." } : {},
+    notice === "link-error" ? { error: "This link has expired or was already used. Enter the email that received it to set a password, or sign in if you already have one." } : {},
   );
 
   useEffect(() => {
+    if (notice === "link-error" || (notice && typeof notice === "object")) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     getAccount().then((account) => {
       if (!active) return;
       setAccount(account);
       if (account.error) setResult(account);
+      else if (notice === "reset" && account.email) setEmail(account.email);
       else if (notice === "confirmed" && account.email) setResult({ message: "Your email is confirmed." });
       else if (notice === "reset" && !account.email) {
         setMode("forgot");
@@ -95,6 +102,7 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
     setResult({});
     setPending(true);
     try {
+      if (mode === "reset" && email) form.set("expectedEmail", email);
       const response = await submitAccount(verify ? "resend" : mode, form);
       if (response.verification) setVerify(true);
       setRemaining(response.retryAfter ?? 0);
@@ -121,10 +129,41 @@ export function StorefrontAccount({ notice, onClose }: { notice: AccountNotice |
     finally { setPending(false); }
   }
 
+  if (link) return <StorefrontDialog onClose={onClose} className="storefront-auth-dialog"
+    title={link.type === "invite" ? "Accept team invitation" : "Confirm your email"}
+    subtitle="Enter the email address that received this link. Continuing signs you in to that account on this device.">
+    <form className="storefront-form" onSubmit={async event => {
+      event.preventDefault();
+      if (sending.current) return;
+      sending.current = true;
+      setPending(true);
+      try {
+        const outcome = await acceptEmailSession(email, link.access, link.refresh);
+        if (outcome === "mismatch") {
+          setResult({ error: "Use the same email address that received this link." });
+          return;
+        }
+        setLink(null);
+        setMode(outcome === "ready" ? "reset" : "forgot");
+        setResult(outcome === "ready" ? {} : { error: "This link is no longer valid. Request a new password reset link." });
+      } catch {
+        setResult({ error: "Could not reach Taazivo. Try again." });
+      } finally {
+        setPending(false);
+        sending.current = false;
+      }
+    }}>
+      <AccountInput title="Email address" icon={Mail} type="email" autoComplete="email" required
+        value={email} onChange={event => setEmail(event.target.value)} disabled={pending} maxLength={254} />
+      {result.error && <p role="alert" className="site-dialog-error">{result.error}</p>}
+      <button className="storefront-button storefront-solid" disabled={pending}>{pending ? "Verifying…" : "Continue"}</button>
+    </form>
+  </StorefrontDialog>;
+
   const showAccount = Boolean(account.email) && mode !== "reset";
   const compact = mode === "register" && !showAccount && !verify;
   return <StorefrontDialog title={showAccount ? "Your account" : verify ? "Check your email" : forms[mode].title} onClose={onClose}
-    subtitle={showAccount ? undefined : verify ? "Check the inbox and spam folder for "+email : forms[mode].subtitle}
+    subtitle={showAccount ? undefined : verify ? "Check the inbox and spam folder for "+email : mode === "reset" && email ? "Choose a password for " + email : forms[mode].subtitle}
     className={`storefront-auth-dialog ${showAccount ? "storefront-signed-in" : compact ? "storefront-register" : ""}`}
     art={<div className="storefront-dialog-art storefront-basket-art" aria-hidden="true">
       <img src="/images/taazivo/account/produce-basket.webp" width={540} height={280} alt="" />

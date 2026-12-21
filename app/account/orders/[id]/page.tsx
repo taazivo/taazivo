@@ -1,3 +1,4 @@
+import { paymentIntent } from "@/lib/prepaid";
 import QRCode from "qrcode";
 import { indiaDateTime } from "@/lib/adminTime";
 import { PaymentOptions } from "@/app/checkout/PaymentOptions";
@@ -27,10 +28,7 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
   const waiting = prepaid && order.status === "new";
   const payment = waiting ? await customer.auth.rpc("taazivo_prepaid_view", { p_order: id }) : null;
   const attempt = payment?.data;
-  const upiUri = attempt?.payable ? `upi://pay?${new URLSearchParams({
-    pa: attempt.merchant_id, pn: attempt.merchant_name, tr: attempt.id.replaceAll("-", ""),
-    am: (attempt.amount_paise / 100).toFixed(2), cu: "INR",
-  }).toString().replaceAll("+", "%20")}` : "";
+  const upiUri = attempt?.payable ? paymentIntent({ ...attempt, total_paise: attempt.amount_paise }) : "";
   const qr = upiUri && attempt.qr_enabled ? await QRCode.toDataURL(upiUri, { width: 480, margin: 4, errorCorrectionLevel: "M" }) : "";
   return <main className="taazivo-home site-shell profile-page ordering-page">
     <Link href="/account/orders" className="profile-back">My orders</Link>
@@ -56,7 +54,7 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
       </section>
     </div>
     {waiting && (upiUri ? <PaymentOptions uri={attempt.app_enabled ? upiUri : ""} qr={qr}
-      id={attempt.merchant_id} order={id} deadline={indiaDateTime(attempt.expires_at)} /> : <p role="status">
+      id={attempt.merchant_id} name={attempt.merchant_name} paise={attempt.amount_paise} order={id} deadline={indiaDateTime(attempt.expires_at)} /> : <p role="status">
       {payment?.error ? "Payment details are temporarily unavailable." : "The payment deadline has passed. If you already paid, contact support with your bank reference."}</p>)}
   </main>;
 }
