@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin,readPaymentQueue } from "@/lib/adminData";
+import { requireAdmin, readPaymentQueue } from "@/lib/adminData";
 import { canManageFinance } from "@/lib/adminPermissions";
 import { indiaDateTime } from "@/lib/adminTime";
 import { asRupees } from "@/lib/phase6";
 import { Phase6Form } from "@/components/Phase6Form";
-import { saveMerchantUpi, verifyCheckoutSession, verifyPrepaid } from "../../prepaidActions";
+import {
+  decideClaim,
+  saveMerchantUpi,
+  verifyCheckoutSession,
+  verifyPrepaid,
+} from "../../prepaidActions";
 import { recordPayment } from "../../phase6Actions";
 import { readReportDates } from "@/lib/reportDates";
 
@@ -31,7 +36,11 @@ type Refund = {
   decisions: Decision[] | null;
 };
 const due = (r: Refund) =>
-  Math.max(0, r.paid - r.net - r.refunded, r.decisions?.find((d) => !d.issued_at)?.amount_paise ?? 0);
+  Math.max(
+    0,
+    r.paid - r.net - r.refunded,
+    r.decisions?.find((d) => !d.issued_at)?.amount_paise ?? 0,
+  );
 type Entry = {
   id: string;
   kind: "receipt" | "refund" | "failed";
@@ -49,7 +58,11 @@ type PaymentOrder = {
   total_paise: number;
   entries: Entry[];
 };
-const labels = { receipt: "Record bank-verified UPI", refund: "Record an issued refund", failed: "Log failed payment" };
+const labels = {
+  receipt: "Record bank-verified UPI",
+  refund: "Record an issued refund",
+  failed: "Log failed payment",
+};
 
 export const metadata = { title: "Payments" };
 export default async function Payments({
@@ -68,12 +81,19 @@ export default async function Payments({
   if (!canManageFinance(role)) notFound();
   const query = await searchParams;
   const { from, to, error } = readReportDates(query);
-  const order = typeof query.order === "string" ? query.order.trim().slice(0, 100) : "";
+  const order =
+    typeof query.order === "string" ? query.order.trim().slice(0, 100) : "";
   const [result, merchantResult, queue, sessionQueue] = await Promise.all([
-    error ? null : auth.rpc("taazivo_payment_workspace", { p_from: from, p_to: to, p_order: order || null }),
+    error
+      ? null
+      : auth.rpc("taazivo_payment_workspace", {
+          p_from: from,
+          p_to: to,
+          p_order: order || null,
+        }),
     auth.rpc("taazivo_merchant_upi"),
     auth.rpc("taazivo_pending_prepayments"),
-    readPaymentQueue(auth),
+    readPaymentQueue(auth, true),
   ]);
   const merchant = merchantResult.data;
   const pending = (queue.data ?? []) as {
@@ -84,18 +104,25 @@ export default async function Payments({
     expires_at: string;
     late: boolean;
   }[];
-  const pendingSessions=sessionQueue.data??[];
+  const pendingSessions = sessionQueue.data ?? [];
   const orders = (result?.data ?? []) as PaymentOrder[];
-  const view = query.view ?? "verify";
+  const view = query.view ?? "register";
   const tabs = (
     <nav className="ops-tabs">
       {[
-        ["verify", "To verify"],
-        ["all", "All payments"],
+        ["verify", "Pending Verification"],
+        ["register", "All Payments"],
+        ["verified", "Verified"],
+        ["rejected", "Rejected"],
+        ["all", "Order ledger"],
         ["refunds", "Refunds"],
         ["exceptions", "Exceptions"],
       ].map(([k, v]) => (
-        <Link key={k} href={`?view=${k}`} aria-current={view === k ? "page" : undefined}>
+        <Link
+          key={k}
+          href={`?view=${k}`}
+          aria-current={view === k ? "page" : undefined}
+        >
           {v}
         </Link>
       ))}
@@ -123,26 +150,60 @@ export default async function Payments({
             {merchantResult.error ? (
               <p role="alert">Could not load prepaid settings.</p>
             ) : (
-              <Phase6Form action={saveMerchantUpi} className="phase-fields" label="Save merchant settings">
+              <Phase6Form
+                action={saveMerchantUpi}
+                className="phase-fields"
+                label="Save merchant settings"
+              >
+                <label>
+                  Customer payment instructions
+                  <textarea
+                    name="instructions"
+                    maxLength={300}
+                    defaultValue={merchant?.instructions}
+                  />
+                </label>
                 <label>
                   Merchant UPI ID
-                  <input name="merchant_id" defaultValue={merchant?.merchant_id} required />
+                  <input
+                    name="merchant_id"
+                    defaultValue={merchant?.merchant_id}
+                    required
+                  />
                 </label>
                 <label>
                   Merchant account name
-                  <input name="merchant_name" defaultValue={merchant?.merchant_name} required maxLength={100} />
+                  <input
+                    name="merchant_name"
+                    defaultValue={merchant?.merchant_name}
+                    required
+                    maxLength={100}
+                  />
                 </label>
                 <label className="phase-check">
-                  <input type="checkbox" name="app_enabled" defaultChecked={merchant?.app_enabled ?? true} />
+                  <input
+                    type="checkbox"
+                    name="app_enabled"
+                    defaultChecked={merchant?.app_enabled ?? true}
+                  />
                   Direct UPI app payment
                 </label>
                 <label className="phase-check">
-                  <input type="checkbox" name="qr_enabled" defaultChecked={merchant?.qr_enabled ?? true} />
+                  <input
+                    type="checkbox"
+                    name="qr_enabled"
+                    defaultChecked={merchant?.qr_enabled ?? true}
+                  />
                   Amount-specific UPI QR
                 </label>
                 <label>
                   Confirm owner password
-                  <input type="password" autoComplete="current-password" name="password" required />
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    name="password"
+                    required
+                  />
                 </label>
               </Phase6Form>
             )}
@@ -151,26 +212,46 @@ export default async function Payments({
             <h2>Customer payment preview</h2>
             <p>{merchant?.merchant_name ?? "Merchant not configured"}</p>
             <p>{merchant?.merchant_id}</p>
+            <p>{merchant?.instructions}</p>
             <p>Direct UPI app · {merchant?.app_enabled ? "Enabled" : "Off"}</p>
-            <p>Amount-specific QR · {merchant?.qr_enabled ? "Enabled" : "Off"}</p>
+            <p>
+              Amount-specific QR · {merchant?.qr_enabled ? "Enabled" : "Off"}
+            </p>
             <small>
-              Checkout calculates the total and saves the recipient. Verify every credit in the bank account.
+              Checkout calculates the total and saves the recipient. Verify
+              every credit in the bank account.
             </small>
           </section>
         </div>
       </>
     );
-  const [register, flags] = await Promise.all([auth.rpc("taazivo_refund_register"), auth.rpc("taazivo_review_flags")]);
+  const [register, flags] = await Promise.all([
+    auth.rpc("taazivo_refund_register"),
+    auth.rpc("taazivo_review_flags"),
+  ]);
   const refunds = (register.data ?? []) as Refund[];
   const reasons = new Map<string, string>(
-    (flags.data ?? []).map((r: { session_id: string; reason: string }) => [r.session_id, r.reason]),
+    (flags.data ?? []).map((r: { session_id: string; reason: string }) => [
+      r.session_id,
+      r.reason,
+    ]),
   );
   const entry = pendingSessions.find((e) => e.session_id === query.session);
   if (entry && isCmsId(entry.session_id)) {
-    const { data: detail, error: failed } = await auth.rpc("taazivo_checkout_session_view", {
+    const { data: detail, error: failed } = await auth.rpc(
+      "taazivo_checkout_session_view",
+      {
+        p_session: entry.session_id,
+      },
+    );
+    const { data: history } = await auth.rpc("taazivo_payment_history", {
       p_session: entry.session_id,
     });
-    const expired = entry.status === "expired";
+    const closed = ["verified", "late"].includes(entry.status);
+    const expired =
+      entry.status === "expired" ||
+      !entry.claimed_paid_at ||
+      !!detail?.decision;
     return (
       <>
         <div className="admin-page-heading">
@@ -185,17 +266,36 @@ export default async function Payments({
         <div className="ops-split">
           <section className="admin-card ops-block">
             <h2>Payment evidence</h2>
-            <span className="ops-pill">{expired ? "Expired" : "Verification pending"}</span>
+            <span className="ops-pill">
+              {entry.status.replaceAll("_", " ")}
+            </span>
             <p>Expected amount</p>
             <h1>{asRupees(entry.total_paise)}</h1>
             <dl className="admin-stat-list">
               {[
                 ["Customer reference", entry.customer_utr || "Not submitted"],
-                ["Submitted", entry.claimed_paid_at ? indiaDateTime(entry.claimed_paid_at) : "—"],
+                [
+                  "Submitted",
+                  entry.claimed_paid_at
+                    ? indiaDateTime(entry.claimed_paid_at)
+                    : "—",
+                ],
                 ["Checkout", entry.session_id],
+                ["Order", entry.order_number || "Not created"],
+                ["Mobile", entry.customer_phone],
+                ["Channel", entry.channel || "UPI"],
+                ["Bank reference", entry.bank_reference || "—"],
                 ["Merchant", detail?.merchant_name],
                 ["Destination", detail?.merchant_id],
                 ["Payment deadline", indiaDateTime(entry.expires_at)],
+                [
+                  "Received",
+                  detail?.bank_received_at
+                    ? indiaDateTime(detail.bank_received_at)
+                    : "—",
+                ],
+                ["Internal note", detail?.review_note || "—"],
+                ["Delivery", entry.delivery_date + " · " + detail?.zone_name],
               ].map(([key, value]) => (
                 <div key={key}>
                   <dt>{key}</dt>
@@ -203,73 +303,191 @@ export default async function Payments({
                 </div>
               ))}
             </dl>
-            <Phase6Form action={flagCredit.bind(null, entry.session_id)} label="Flag issue" className="phase-fields">
-              <label>
-                Issue for review
-                <textarea name="reason" defaultValue={reasons.get(entry.session_id)} required maxLength={500} />
-              </label>
-            </Phase6Form>
-          </section>
-          <section className="admin-card ops-block">
-            <h2>Bank verification</h2>
-            {failed || !detail?.merchant_id ? (
-              <p role="alert">Merchant snapshot unavailable.</p>
-            ) : (
+            <details>
+              <summary>Checkout items</summary>
+              {detail?.items?.map(
+                (item: {
+                  variant_id: string;
+                  product_name: string;
+                  pack_label: string;
+                  quantity: number;
+                }) => (
+                  <p key={item.variant_id}>
+                    {item.product_name} · {item.pack_label} × {item.quantity}
+                  </p>
+                ),
+              )}
+            </details>
+            {!closed && (
               <Phase6Form
-                key={entry.session_id}
-                action={verifyCheckoutSession.bind(null, entry.session_id, expired)}
-                label={expired ? "Record credit for refund" : "Record verified credit"}
+                action={flagCredit.bind(null, entry.session_id)}
+                label="Flag issue"
                 className="phase-fields"
               >
                 <label>
-                  Actual amount received (₹)
-                  <input required name="amount" inputMode="decimal" autoComplete="off" />
+                  Issue for review
+                  <textarea
+                    name="reason"
+                    defaultValue={reasons.get(entry.session_id)}
+                    required
+                    maxLength={500}
+                  />
                 </label>
-                <label>
-                  Bank transaction reference
-                  <input required name="reference" minLength={8} maxLength={100} autoComplete="off" />
-                </label>
-                <label>
-                  Received at (IST)
-                  <input type="datetime-local" name="received" required />
-                </label>
-                <label>
-                  Verification note
-                  <textarea name="note" maxLength={500} />
-                </label>
-                <label className="phase-check">
-                  <input type="checkbox" name="confirmed" required />
-                  Bank receipt and recipient checked
-                </label>
-                {!expired && (
-                  <label className="phase-check">
-                    <input type="checkbox" name="late" />
-                    Payment cannot be fulfilled. Record for refund only.
-                  </label>
-                )}
               </Phase6Form>
+            )}
+            {!closed && entry.claimed_paid_at && (
+              <Phase6Form
+                action={decideClaim.bind(null, entry.session_id)}
+                label="Save decision"
+                className="phase-fields"
+              >
+                <label>
+                  Unmatched payment
+                  <select name="decision" required defaultValue="">
+                    <option value="" disabled>
+                      Choose action
+                    </option>
+                    <option value="correction">Request corrected UTR</option>
+                    <option value="rejected">Reject payment</option>
+                  </select>
+                </label>
+                <label>
+                  Internal reason
+                  <textarea required name="note" maxLength={500} />
+                </label>
+              </Phase6Form>
+            )}
+          </section>
+          <section className="admin-card ops-block">
+            <h2>Review history</h2>
+            {history?.map(
+              (
+                h: {
+                  staff: string;
+                  action: string;
+                  at: string;
+                  details: Record<string, string>;
+                  previous: Record<string, string>;
+                },
+                i: number,
+              ) => (
+                <p key={i}>
+                  {indiaDateTime(h.at)} · {h.staff} ·{" "}
+                  {h.action.replaceAll("_", " ")} ·{" "}
+                  {h.details.bank || h.previous.utr}{" "}
+                  {h.details.note || h.details.reason}
+                </p>
+              ),
+            )}
+            {closed ? (
+              <p>Bank credit recorded · {entry.bank_reference}</p>
+            ) : (
+              <>
+                <h2>Bank verification</h2>
+                {expired && (
+                  <p>
+                    Refund recording only. Confirmation requires a matching
+                    submitted UTR within the review window.
+                  </p>
+                )}
+                <p>
+                  Match the Slice recipient, amount and UTR. Flag underpayments
+                  or overpayments for manual reconciliation. Do not confirm a
+                  mismatch.
+                </p>
+                {failed || !detail?.merchant_id ? (
+                  <p role="alert">Merchant snapshot unavailable.</p>
+                ) : (
+                  <Phase6Form
+                    key={entry.session_id}
+                    action={verifyCheckoutSession.bind(
+                      null,
+                      entry.session_id,
+                      expired,
+                    )}
+                    label={
+                      expired ? "Record credit for refund" : "Verify Payment"
+                    }
+                    className="phase-fields"
+                  >
+                    <label>
+                      Actual amount received (₹)
+                      <input
+                        required
+                        name="amount"
+                        inputMode="decimal"
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label>
+                      Bank transaction reference
+                      <input
+                        required
+                        name="reference"
+                        minLength={8}
+                        maxLength={100}
+                        autoComplete="off"
+                      />
+                    </label>
+                    <label>
+                      Received at (IST)
+                      <input type="datetime-local" name="received" required />
+                    </label>
+                    <label>
+                      Verification note
+                      <textarea name="note" maxLength={500} />
+                    </label>
+                    <label className="phase-check">
+                      <input type="checkbox" name="confirmed" required />I
+                      matched the Slice recipient, amount and transaction
+                      reference
+                    </label>
+                    {!expired && (
+                      <label className="phase-check">
+                        <input type="checkbox" name="late" />
+                        Payment cannot be fulfilled. Record for refund only.
+                      </label>
+                    )}
+                  </Phase6Form>
+                )}
+              </>
             )}
           </section>
         </div>
         <section className="admin-card ops-block">
           <h2>Payment and delivery eligibility</h2>
           <p>
-            Only matching bank credits may release eligible orders. Record late credits for refund. A customer reference
-            alone is insufficient.
+            Only matching bank credits may release eligible orders. Record late
+            credits for refund. A customer reference alone is insufficient.
           </p>
         </section>
       </>
     );
   }
-  const isException = (e: (typeof pendingSessions)[number]) => e.status === "expired" || reasons.has(e.session_id);
+  const isException = (e: (typeof pendingSessions)[number]) =>
+    e.status === "expired" || reasons.has(e.session_id);
   const matches = (...items: (string | null)[]) =>
     !order || items.some((v) => v?.toLowerCase().includes(order.toLowerCase()));
   const selected = pendingSessions.filter(
     (e) =>
-      isException(e) === (view === "exceptions") &&
-      matches(e.customer_name, e.customer_phone, e.customer_utr, e.session_id),
+      (view === "register" ||
+        (view === "exceptions"
+          ? isException(e) || e.status === "late"
+          : view === "verify"
+            ? e.status === "paid_claimed"
+            : e.status === view)) &&
+      matches(
+        e.customer_name,
+        e.customer_phone,
+        e.customer_utr,
+        e.session_id,
+        e.bank_reference ?? null,
+        e.order_number ?? null,
+      ),
   );
-  const visible = refunds.filter((r) => matches(r.label, ...(r.decisions ?? []).map((d) => d.reference)));
+  const visible = refunds.filter((r) =>
+    matches(r.label, ...(r.decisions ?? []).map((d) => d.reference)),
+  );
   const extra = orders.find((o) => o.id === query.target);
   const receipt = extra?.entries.find((e) => e.kind === "receipt");
   const chosen =
@@ -284,7 +502,9 @@ export default async function Payments({
           refunded: 0,
           decisions: [],
         }
-      : (query.target ? undefined : visible.find((r) => due(r) > 0) ?? visible[0]));
+      : query.target
+        ? undefined
+        : (visible.find((r) => due(r) > 0) ?? visible[0]));
   const approval = chosen?.decisions?.find((d) => !d.issued_at);
   const csv =
     view === "refunds"
@@ -295,9 +515,19 @@ export default async function Payments({
       : view === "all"
         ? [
             ["Order", "Kind", "Amount (paise)", "Reference"],
-            ...orders.flatMap((o) => o.entries.map((e) => [o.order_number, e.kind, e.amount_paise, e.reference])),
+            ...orders.flatMap((o) =>
+              o.entries.map((e) => [
+                o.order_number,
+                e.kind,
+                e.amount_paise,
+                e.reference,
+              ]),
+            ),
           ]
-        : [["Checkout", "Expected (paise)", "Status"], ...selected.map((e) => [e.session_id, e.total_paise, e.status])];
+        : [
+            ["Checkout", "Expected (paise)", "Status"],
+            ...selected.map((e) => [e.session_id, e.total_paise, e.status]),
+          ];
   const filter = (
     <form className="admin-card ops-filter">
       <input type="hidden" name="view" value={view} />
@@ -306,11 +536,20 @@ export default async function Payments({
         name="order"
         aria-label="Search payments"
         defaultValue={order}
-        placeholder={view === "all" ? "Exact order ID or bank reference" : "Search reference or customer"}
+        placeholder={
+          view === "all"
+            ? "Exact order ID or bank reference"
+            : "Search reference or customer"
+        }
       />
       {view === "all" && (
         <>
-          <input type="date" aria-label="From" name="from" defaultValue={from} />
+          <input
+            type="date"
+            aria-label="From"
+            name="from"
+            defaultValue={from}
+          />
           <input type="date" aria-label="To" name="to" defaultValue={to} />
         </>
       )}
@@ -358,13 +597,26 @@ export default async function Payments({
                     <tr key={r.id}>
                       <td>{r.label}</td>
                       <td>
-                        {r.decisions?.[0]?.reason ?? (r.late ? "Late payment" : r.net ? "Adjustment" : "Cancellation")}
+                        {r.decisions?.[0]?.reason ??
+                          (r.late
+                            ? "Late payment"
+                            : r.net
+                              ? "Adjustment"
+                              : "Cancellation")}
                       </td>
                       <td>{asRupees(r.paid)}</td>
                       <td>{asRupees(due(r))}</td>
-                      <td>{r.decisions?.some((d) => !d.issued_at) ? "Approved" : due(r) ? "Review" : "Issued"}</td>
                       <td>
-                        <Link href={`?view=refunds&target=${r.id}`}>Review →</Link>
+                        {r.decisions?.some((d) => !d.issued_at)
+                          ? "Approved"
+                          : due(r)
+                            ? "Review"
+                            : "Issued"}
+                      </td>
+                      <td>
+                        <Link href={`?view=refunds&target=${r.id}`}>
+                          Review →
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -381,7 +633,11 @@ export default async function Payments({
                   <p>Outstanding adjustment · {asRupees(due(chosen))}</p>
                   {!approval && chosen.paid > chosen.refunded && (
                     <Phase6Form
-                      action={refundDecision.bind(null, chosen.id, chosen.late ? "late" : "approve")}
+                      action={refundDecision.bind(
+                        null,
+                        chosen.id,
+                        chosen.late ? "late" : "approve",
+                      )}
                       requestKey
                       label="Approve refund"
                       className="phase-fields"
@@ -392,7 +648,9 @@ export default async function Payments({
                           name="amount"
                           inputMode="decimal"
                           required
-                          defaultValue={due(chosen) ? (due(chosen) / 100).toFixed(2) : ""}
+                          defaultValue={
+                            due(chosen) ? (due(chosen) / 100).toFixed(2) : ""
+                          }
                         />
                       </label>
                       <label>
@@ -417,14 +675,20 @@ export default async function Payments({
                       <p>Approved · {asRupees(approval.amount_paise)}</p>
                       <label>
                         Bank refund reference
-                        <input name="reference" required minLength={8} maxLength={100} />
+                        <input
+                          name="reference"
+                          required
+                          minLength={8}
+                          maxLength={100}
+                        />
                       </label>
                       <label>
                         Amount actually issued (₹)
                         <input name="amount" required inputMode="decimal" />
                       </label>
                       <label className="phase-check">
-                        <input name="confirmed" type="checkbox" required />I verified the completed bank transfer.
+                        <input name="confirmed" type="checkbox" required />I
+                        verified the completed bank transfer.
                       </label>
                     </Phase6Form>
                   ) : (
@@ -432,7 +696,8 @@ export default async function Payments({
                   )}
                   {chosen.decisions?.map((d) => (
                     <p key={d.id}>
-                      {d.reason} · {asRupees(d.amount_paise)} · {d.reference ?? "Approved"}
+                      {d.reason} · {asRupees(d.amount_paise)} ·{" "}
+                      {d.reference ?? "Approved"}
                     </p>
                   ))}
                 </section>
@@ -451,7 +716,8 @@ export default async function Payments({
             label: "Awaiting verification",
             value: sessionQueue.error
               ? null
-              : pendingSessions.filter((e) => e.claimed_paid_at && !isException(e)).length,
+              : pendingSessions.filter((e) => e.status === "paid_claimed")
+                  .length,
             description: "Submitted claims",
           },
           {
@@ -468,13 +734,18 @@ export default async function Payments({
           },
           {
             label: "Refunds due",
-            value: register.error ? null : asRupees(refunds.reduce((sum, r) => sum + due(r), 0)),
+            value: register.error
+              ? null
+              : asRupees(refunds.reduce((sum, r) => sum + due(r), 0)),
             description: "Awaiting resolution",
             href: "?view=refunds",
           },
           {
             label: "Exceptions",
-            value: sessionQueue.error || flags.error ? null : pendingSessions.filter(isException).length,
+            value:
+              sessionQueue.error || flags.error
+                ? null
+                : pendingSessions.filter(isException).length,
             description: "Late or flagged",
             href: "?view=exceptions",
           },
@@ -484,18 +755,20 @@ export default async function Payments({
       {filter}
       {query.session && !entry && (
         <p role="status">
-          This checkout is no longer in this queue. Check the ledger or the refund register before retrying.
+          This checkout is no longer in this queue. Check the ledger or the
+          refund register before retrying.
         </p>
       )}
       {view !== "all" ? (
         <section className="admin-card ops-block catalog-admin-scroll">
-          <h2>{view === "exceptions" ? "Exceptions" : "Awaiting bank verification"}</h2>
+          <h2>Checkout payments</h2>
           {(sessionQueue.error || queue.error || flags.error) && (
             <p role="alert">Some verification records could not be loaded.</p>
           )}
           <table className="catalog-admin-table">
             <thead>
               <tr>
+                <th>Order / checkout</th>
                 <th>Customer</th>
                 <th>Submitted</th>
                 <th>Method</th>
@@ -509,24 +782,34 @@ export default async function Payments({
             <tbody>
               {selected.map((e) => (
                 <tr key={e.session_id}>
-                  <td>{e.customer_name}</td>
-                  <td>{e.claimed_paid_at ? indiaDateTime(e.claimed_paid_at) : "—"}</td>
-                  <td>UPI</td>
-                  <td>{e.customer_utr ? "••••" + e.customer_utr.slice(-4) : "—"}</td>
-                  <td>{asRupees(e.total_paise)}</td>
-                  <td>Not checked</td>
+                  <td>{e.order_number || "#" + e.session_id.slice(0, 8)}</td>
                   <td>
-                    {reasons.has(e.session_id)
-                      ? "Flagged"
-                      : e.status === "expired"
-                        ? "Expired"
-                        : e.claimed_paid_at
-                          ? "Review"
-                          : "Pending"}
+                    {e.customer_name}
+                    <br />
+                    {e.customer_phone}
                   </td>
                   <td>
-                    <Link className="admin-text-link" href={`?session=${e.session_id}`}>
-                      Verify →
+                    {e.claimed_paid_at ? indiaDateTime(e.claimed_paid_at) : "—"}
+                  </td>
+                  <td>UPI · {e.channel || "—"}</td>
+                  <td>{e.customer_utr || "—"}</td>
+                  <td>{asRupees(e.total_paise)}</td>
+                  <td>{e.bank_reference ? asRupees(e.total_paise) : "—"}</td>
+                  <td>
+                    {e.status === "paid_claimed"
+                      ? "Pending verification"
+                      : e.status === "pending"
+                        ? "Awaiting payment"
+                        : e.status === "late"
+                          ? "Refund review"
+                          : e.status}
+                  </td>
+                  <td>
+                    <Link
+                      className="admin-text-link"
+                      href={`?session=${e.session_id}`}
+                    >
+                      Review →
                     </Link>
                   </td>
                 </tr>
@@ -534,47 +817,69 @@ export default async function Payments({
             </tbody>
           </table>
           {!selected.length && <p>No matching checkouts.</p>}
-          {pending.map((entry) => (
-            <details key={entry.attempt_id}>
-              <summary>
-                {entry.order_number} · {asRupees(entry.total_paise)} · {indiaDateTime(entry.expires_at)} IST
-                {entry.late && " · Cancelled order"}
-              </summary>
-              <Phase6Form
-                action={verifyPrepaid.bind(null, entry.order_id, entry.attempt_id, entry.late)}
-                label={entry.late ? "Record late receipt for refund" : "Verify and confirm order"}
-                className="phase-fields"
-              >
-                <p>Payment reference {entry.attempt_id.replaceAll("-", "")}</p>
-                <label>
-                  Amount received (₹)
-                  <input required name="amount" inputMode="decimal" />
-                </label>
-                <label>
-                  Bank transaction reference
-                  <input required name="reference" maxLength={100} />
-                </label>
-                <label className="phase-check">
-                  <input type="checkbox" name="confirmed" required />I matched this payment in the merchant bank
-                  account.
-                </label>
-              </Phase6Form>
-            </details>
-          ))}
+          {view === "register" &&
+            pending.map((entry) => (
+              <details key={entry.attempt_id}>
+                <summary>
+                  {entry.order_number} · {asRupees(entry.total_paise)} ·{" "}
+                  {indiaDateTime(entry.expires_at)} IST
+                  {entry.late && " · Cancelled order"}
+                </summary>
+                <Phase6Form
+                  action={verifyPrepaid.bind(
+                    null,
+                    entry.order_id,
+                    entry.attempt_id,
+                    entry.late,
+                  )}
+                  label={
+                    entry.late
+                      ? "Record late receipt for refund"
+                      : "Verify and confirm order"
+                  }
+                  className="phase-fields"
+                >
+                  <p>
+                    Payment reference {entry.attempt_id.replaceAll("-", "")}
+                  </p>
+                  <label>
+                    Amount received (₹)
+                    <input required name="amount" inputMode="decimal" />
+                  </label>
+                  <label>
+                    Bank transaction reference
+                    <input required name="reference" maxLength={100} />
+                  </label>
+                  <label className="phase-check">
+                    <input type="checkbox" name="confirmed" required />I matched
+                    this payment in the merchant bank account.
+                  </label>
+                </Phase6Form>
+              </details>
+            ))}
         </section>
       ) : (
         <>
-          {(error || result?.error) && <p role="alert">{error || "Could not load payments."}</p>}
-          {!error && !result?.error && !orders.length && <p>No matching orders.</p>}
+          {(error || result?.error) && (
+            <p role="alert">{error || "Could not load payments."}</p>
+          )}
+          {!error && !result?.error && !orders.length && (
+            <p>No matching orders.</p>
+          )}
           {orders.length === 250 && (
-            <p>Showing the latest 250 results. Narrow the date range or search an order reference.</p>
+            <p>
+              Showing the latest 250 results. Narrow the date range or search an
+              order reference.
+            </p>
           )}
           <div className="phase-records">
             {orders.map((item) => {
               const refund = item.entries
                 .filter((entry) => entry.kind === "refund")
                 .reduce((total, entry) => total + entry.amount_paise, 0);
-              const receipt = item.entries.find((entry) => entry.kind === "receipt");
+              const receipt = item.entries.find(
+                (entry) => entry.kind === "receipt",
+              );
               const available = (receipt?.amount_paise ?? 0) - refund;
               const status = receipt
                 ? refund
@@ -582,15 +887,20 @@ export default async function Payments({
                     ? "Partially refunded"
                     : "Refunded"
                   : "Collected"
-                : item.payment_status === "pending" && item.entries.some((entry) => entry.kind === "failed")
+                : item.payment_status === "pending" &&
+                    item.entries.some((entry) => entry.kind === "failed")
                   ? "Failed attempt · payment pending"
                   : item.payment_status;
               const kinds: (keyof typeof labels)[] = [];
               if (item.payment_status === "pending") {
                 if (
-                  ["packed", "ready_for_dispatch", "out_for_delivery", "delivered", "replacement_requested"].includes(
-                    item.status,
-                  )
+                  [
+                    "packed",
+                    "ready_for_dispatch",
+                    "out_for_delivery",
+                    "delivered",
+                    "replacement_requested",
+                  ].includes(item.status)
                 )
                   kinds.push("receipt");
                 kinds.push("failed");
@@ -599,7 +909,9 @@ export default async function Payments({
               return (
                 <section className="admin-card" key={item.id}>
                   <h2>
-                    <Link href={`/admin/orders/${item.id}`}>{item.order_number}</Link>
+                    <Link href={`/admin/orders/${item.id}`}>
+                      {item.order_number}
+                    </Link>
                   </h2>
                   <p>
                     {asRupees(item.total_paise)} · {status}
@@ -609,10 +921,12 @@ export default async function Payments({
                       {item.entries.map((entry) => (
                         <li key={entry.id}>
                           <strong>
-                            {entry.kind} · {entry.method.toUpperCase()} · {asRupees(entry.amount_paise)}
+                            {entry.kind} · {entry.method.toUpperCase()} ·{" "}
+                            {asRupees(entry.amount_paise)}
                           </strong>
                           <span>
-                            {indiaDateTime(entry.recorded_at)} IST{entry.reference ? ` · ${entry.reference}` : ""}
+                            {indiaDateTime(entry.recorded_at)} IST
+                            {entry.reference ? ` · ${entry.reference}` : ""}
                           </span>
                           {entry.note && <p>{entry.note}</p>}
                         </li>
@@ -640,7 +954,10 @@ export default async function Payments({
                           {kind !== "receipt" && (
                             <label>
                               Method
-                              <select name="method" defaultValue={receipt?.method ?? "upi"}>
+                              <select
+                                name="method"
+                                defaultValue={receipt?.method ?? "upi"}
+                              >
                                 <option value="upi">UPI</option>
                               </select>
                             </label>
@@ -651,15 +968,28 @@ export default async function Payments({
                           </label>
                           <label>
                             Transaction reference
-                            <input name="reference" required={kind === "receipt"} maxLength={100} />
+                            <input
+                              name="reference"
+                              required={kind === "receipt"}
+                              maxLength={100}
+                            />
                           </label>
                           <label>
                             {kind === "receipt" ? "Note" : "Reason"}
-                            <textarea name="note" required={kind !== "receipt"} maxLength={500} rows={2} />
+                            <textarea
+                              name="note"
+                              required={kind !== "receipt"}
+                              maxLength={500}
+                              rows={2}
+                            />
                           </label>
                           {kind !== "failed" && (
                             <label className="phase-check">
-                              <input type="checkbox" name="confirmed" required />
+                              <input
+                                type="checkbox"
+                                name="confirmed"
+                                required
+                              />
                               {kind === "receipt"
                                 ? "I verified receipt in the bank account."
                                 : "I verified the refund has already been issued."}

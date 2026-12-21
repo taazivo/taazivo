@@ -1,4 +1,5 @@
-import {paymentIntent} from "@/lib/prepaid";
+import { MapPin, ShoppingCart, ChevronDown } from "lucide-react";
+import { paymentIntent } from "@/lib/prepaid";
 import { UpiMethods } from "../../UpiMethods";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -6,18 +7,32 @@ import QRCode from "qrcode";
 import { indiaDateTime } from "@/lib/adminTime";
 import { isCmsId } from "@/lib/cmsModel";
 import { customerAccess } from "@/lib/orderData";
-import { addressText, deliveryDate, type AddressSnapshot, type OrderItem } from "@/lib/orderModel";
+import {
+  addressText,
+  deliveryDate,
+  type AddressSnapshot,
+  type OrderItem,
+} from "@/lib/orderModel";
 import { money } from "@/lib/storefrontCatalog";
-import { ConfirmPaymentForm } from "./ConfirmPaymentForm";
+import { CheckoutProgress } from "../../CheckoutProgress";
 import "../../ordering.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Complete UPI Payment", robots: { index: false } };
+export const metadata = {
+  title: "Complete UPI Payment",
+  robots: { index: false },
+};
 
 type SessionView = {
+  decision: "correction" | "rejected" | null;
+  instructions: string;
+  channel: "gpay" | "phonepe" | "paytm" | "qr" | null;
   id: string;
   status: string;
-  payable: boolean; late_credit:boolean;refunded:number;
+  review_closed: boolean;
+  payable: boolean;
+  late_credit: boolean;
+  refunded: number;
   merchant_id: string;
   merchant_name: string;
   app_enabled: boolean;
@@ -36,13 +51,19 @@ type SessionView = {
   order_id: string | null;
 };
 
-export default async function CheckoutPayPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CheckoutPayPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const customer = await customerAccess();
   if (!customer) redirect("/checkout");
   const { id } = await params;
   if (!isCmsId(id)) notFound();
 
-  const result = await customer.auth.rpc("taazivo_checkout_session_view", { p_session: id });
+  const result = await customer.auth.rpc("taazivo_checkout_session_view", {
+    p_session: id,
+  });
   const session = result.data as SessionView | null;
   if (result.error || !session) notFound();
 
@@ -50,109 +71,167 @@ export default async function CheckoutPayPage({ params }: { params: Promise<{ id
     redirect(`/account/orders/${session.order_id}?placed=1`);
   }
 
-  const submitted=Boolean(session.claimed_paid_at);
-  const upiUri=session.payable&&!submitted?paymentIntent(session):"";
-
+  const s = session;
+  const amount = "₹" + money(s.total_paise / 100);
+  const date = deliveryDate(s.delivery_date);
+  const correction = s.decision === "correction";
+  const submitted = !!s.claimed_paid_at && !correction;
+  const active = s.payable && !submitted && !s.late_credit;
+  const uri = active ? paymentIntent(s) : "";
   const qr =
-    upiUri && session.qr_enabled
-      ? await QRCode.toDataURL(upiUri, { width: 480, margin: 4, errorCorrectionLevel: "M" })
+    uri && s.qr_enabled
+      ? await QRCode.toDataURL(uri, {
+          width: 720,
+          margin: 4,
+          errorCorrectionLevel: "M",
+        })
       : "";
-
-  const deadline = indiaDateTime(session.expires_at);
-
-  return (
-    <main className="taazivo-home site-shell profile-page ordering-page">
-      <Link href="/checkout" className="profile-back">
-        Back to checkout
-      </Link>
-      <h1>Complete UPI payment</h1>
-
-      <div className="order-checkout-grid">
-        <section className="profile-card">
-          <h2>Delivery details</h2>
-          <p className="order-tracking-date">
-            <strong>{deliveryDate(session.delivery_date)}</strong>
-            <br />
-            {session.delivery_slot} · {session.zone_name}
-          </p>
+  const summary = (
+    <div className="pay-stack">
+      <div className="pay-card pay-delivery">
+        <details>
+          <summary>
+            <MapPin />
+            <span>
+              <b>Delivery</b>
+              {new Intl.DateTimeFormat("en-IN", {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                timeZone: "UTC",
+              }).format(new Date(s.delivery_date + "T00:00:00Z"))}{" "}
+              · {s.zone_name}
+            </span>
+          </summary>
           <p>
-            {session.address_snapshot.full_name}
+            {s.delivery_slot}
             <br />
-            {addressText(session.address_snapshot)}
+            {s.address_snapshot.full_name} · {addressText(s.address_snapshot)}
           </p>
-        </section>
-
-        <section className="profile-card order-price-summary">
-          <h2>Checkout summary</h2>
-          <ul>
-            {session.items?.map((item) => (
-              <li key={item.variant_id}>
-                <span>
-                  {item.product_name} ({item.pack_label}) × {item.quantity}
-                </span>
-                <b>₹{money((item.price_paise * item.quantity) / 100)}</b>
-              </li>
-            ))}
-          </ul>
-          <dl>
-            <div>
-              <dt>Subtotal</dt>
-              <dd>₹{money(session.subtotal_paise / 100)}</dd>
-            </div>
-            <div>
-              <dt>Delivery</dt>
-              <dd>{session.delivery_fee_paise ? `₹${money(session.delivery_fee_paise / 100)}` : "Free"}</dd>
-            </div>
-            <div>
-              <dt>Total payable</dt>
-              <dd>
-                <strong>₹{money(session.total_paise / 100)}</strong>
-              </dd>
-            </div>
-          </dl>
-        </section>
+        </details>
+        {active && <Link href="/checkout">Edit</Link>}
       </div>
-
-      {session.late_credit?<section className="profile-card">
-        <h2>{session.refunded>=session.total_paise?"Refund issued":"Payment received · refund pending"}</h2>
-        <p>This payment did not create an order. Please do not pay again.</p>
-        {session.refunded>0&&<p>Refunded ₹{money(session.refunded/100)}</p>}
-        <Link className="home-text-link" href="/account/support">Customer support</Link>
-      </section>:submitted ? (
-        <section className="profile-card">
-          <h2>Payment submitted for verification</h2>
-          <p role="status">Your bank reference is on file. Please do not pay again. Contact support if you need help with this transfer.</p>
-          <Link className="home-text-link" href="/account/support">Customer support</Link>
-        </section>
-      ) : session.payable && upiUri ? (
-        <>
-          <section className="profile-card prepaid-options">
-            <h2>Pay ₹{money(session.total_paise / 100)} with UPI</h2>
-            <p>
-              Your order will be created and confirmed as soon as we verify your payment. Pay early enough for
-              verification before {deadline} IST.
-            </p>
-            <UpiMethods uri={session.app_enabled ? upiUri : ""} qr={qr} id={session.merchant_id}
-              name={session.merchant_name} paise={session.total_paise} />
-          </section>
-          <ConfirmPaymentForm
-            sessionId={session.id}
-            alreadyClaimed={session.status === "paid_claimed"}
-            existingUtr={session.customer_utr ?? ""}
-          />
-        </>
-      ) : (
-        <section className="profile-card">
-          <h2>Payment window expired</h2>
-          <p role="status">
-            This checkout session has expired. Return to your basket to start a fresh checkout, or contact support if
-            your bank account was debited.
+      <details className="pay-card">
+        <summary>
+          <ShoppingCart />
+          <span>
+            <b>Order summary</b>
+            {s.items.reduce((sum, item) => sum + item.quantity, 0)} items
+          </span>
+          <ChevronDown />
+        </summary>
+        {s.items.map((item) => (
+          <div className="pay-row" key={item.variant_id}>
+            <span>
+              {item.product_name} · {item.pack_label} × {item.quantity}
+            </span>
+            <span>₹{money((item.price_paise * item.quantity) / 100)}</span>
+          </div>
+        ))}
+      </details>
+      <div className="pay-card pay-totals">
+        <div className="pay-row">
+          Subtotal<span>₹{money(s.subtotal_paise / 100)}</span>
+        </div>
+        {s.subtotal_paise + s.delivery_fee_paise > s.total_paise && (
+          <div className="pay-row">
+            Discount
+            <span>
+              −₹
+              {money(
+                (s.subtotal_paise + s.delivery_fee_paise - s.total_paise) / 100,
+              )}
+            </span>
+          </div>
+        )}
+        <div className="pay-row">
+          Delivery
+          <span>
+            {s.delivery_fee_paise
+              ? "₹" + money(s.delivery_fee_paise / 100)
+              : "Free"}
+          </span>
+        </div>
+        <strong className="pay-row">
+          Total payable<span>{amount}</span>
+        </strong>
+      </div>
+    </div>
+  );
+  if (
+    ((active && ((uri && s.app_enabled) || qr)) || correction) &&
+    !s.late_credit
+  )
+    return (
+      <main className="pay-page">
+        <UpiMethods
+          key={id}
+          uri={s.app_enabled ? uri : ""}
+          qr={qr}
+          id={s.merchant_id}
+          name={s.merchant_name}
+          paise={s.total_paise}
+          sessionId={s.id}
+          deadline={s.expires_at}
+          deadlineLabel={indiaDateTime(s.expires_at)}
+          instructions={s.instructions}
+          correction={correction}
+          channel={s.channel}
+          summary={summary}
+        />
+      </main>
+    );
+  const rejected = s.decision === "rejected";
+  const title = s.late_credit
+    ? s.refunded >= s.total_paise
+      ? "Refund issued"
+      : "Refund pending"
+    : rejected
+      ? "Payment rejected"
+      : s.review_closed
+        ? "Expired · bank review"
+        : submitted
+          ? "Payment Submitted"
+          : "Payment window expired";
+  return (
+    <main className="pay-page pay-single">
+      <h1>{title}</h1>
+      <CheckoutProgress step={submitted || s.late_credit ? 3 : 2} />
+      <section className="pay-card pay-panel">
+        <h2>{amount}</h2>
+        <strong>
+          Checkout #{id.slice(0, 8)} ·{" "}
+          {submitted && !rejected && !s.late_credit && !s.review_closed
+            ? "Pending verification"
+            : title}
+        </strong>
+        <p role="status">
+          {s.late_credit
+            ? "We received your payment without creating an order. Refunded ₹" +
+              money(s.refunded / 100) +
+              "."
+            : rejected
+              ? "We couldn’t match your reference. Contact support with your receipt."
+              : s.review_closed
+                ? "The verification window has closed. We’ll check the bank credit for a refund. Contact support with your receipt."
+                : submitted
+                  ? "Your payment is being verified. Your order will be confirmed once the verification is complete."
+                  : "This checkout closed at " +
+                    indiaDateTime(s.expires_at) +
+                    " IST. Contact support with your receipt if debited."}
+        </p>
+        {submitted && !rejected && !s.late_credit && !s.review_closed && (
+          <p>
+            Expected delivery · {date}, subject to verification and cutoff. Late
+            credits go to refund review.
           </p>
-          <Link href="/cart" className="home-button home-primary">
-            Return to basket
-          </Link>
-        </section>
-      )}
+        )}
+        <p className="pay-info">If debited or pending, do not pay again.</p>
+        <Link className="pay-primary" href="/account/orders">
+          View My Orders
+        </Link>
+        <Link href="/account/support">Customer support</Link>
+      </section>
     </main>
   );
 }

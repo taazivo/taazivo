@@ -35,12 +35,13 @@ function OrderBadge({ status }: { status: OrderStatus }) {
 
 export default async function AccountPage() {
   const customer = await customerAccess();
-  const [account, addresses, recent, photo] = customer ? await Promise.all([
+  const [account, addresses, recent, photo, payments] = customer ? await Promise.all([
     accountDetails(customer.auth, customer.user),
     readAddresses(customer.auth, customer.userId).limit(1),
     readCustomerOrders(customer.auth, customer.userId, undefined, 3),
     customer.auth.storage.from(profilePhotosBucket).createSignedUrl(profilePhotoPath(customer.userId), 300),
-  ]) : [await readAccount({ writable: false }), null, null, null] as const;
+    customer.auth.rpc("taazivo_my_checkouts").limit(3),
+  ]) : [await readAccount({ writable: false }), null, null, null, null] as const;
 
   const defaultAddress = addresses?.data?.find((address) => address.is_default);
   const orders = recent?.data ?? [];
@@ -102,6 +103,10 @@ export default async function AccountPage() {
               <ProfileHeading id="profile-orders" Icon={Package} title="Recent orders" description="Your latest orders at a glance." />
               <Link href="/account/orders" className="profile-orders-link">View all orders<ArrowRight aria-hidden="true" /></Link>
             </div>
+            {payments?.data?.map((entry:{id:string,state:string,total_paise:number})=>
+              <Link key={entry.id} className="profile-order" href={`/checkout/pay/${entry.id}`}>
+                <Package aria-hidden="true"/><span className="profile-order-copy"><strong>{entry.state}</strong><small>Checkout #{entry.id.slice(0,8)} · ₹{money(entry.total_paise/100)}</small></span><ChevronRight/>
+              </Link>)}
             {orders.length ? <div className="profile-order-list">{orders.map((order) => {
               const itemCount = order.items?.reduce((total, item) => total + item.quantity, 0) ?? 0;
               const image = productImages.get(order.items?.[0]?.product_slug ?? "");

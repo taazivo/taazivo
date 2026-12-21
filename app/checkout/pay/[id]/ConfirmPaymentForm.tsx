@@ -1,84 +1,133 @@
 "use client";
-
-import { unchangedCartKeys } from "@/lib/prepaid";
-import { useState, useTransition } from "react";
+import { Clock, Info } from "lucide-react";
+import { useState, useTransition, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { unchangedCartKeys, validReference, type UpiApp } from "@/lib/prepaid";
 import { useStore } from "@/components/StoreProvider";
-import { markCheckoutPaid } from "@/app/checkout/actions";
+import { markCheckoutPaid } from "../../actions";
 
 export function ConfirmPaymentForm({
   sessionId,
-  alreadyClaimed,
-  existingUtr,
+  amount,
+  channel,
+  back,
+  correction,
 }: {
   sessionId: string;
-  alreadyClaimed: boolean;
-  existingUtr: string;
+  amount: string;
+  channel: UpiApp | "qr";
+  back: () => void;
+  correction: boolean;
 }) {
   const { cart, removeCartItems } = useStore();
-  const [utr, setUtr] = useState(existingUtr);
+  const [utr, setUtr] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState(alreadyClaimed);
   const [pending, start] = useTransition();
+  const lock = useRef(false);
   const router = useRouter();
-
+  const key = "utr:" + sessionId;
+  useEffect(() => {
+    try {
+      setUtr(sessionStorage.getItem(key) || "");
+    } catch {}
+  }, [key]);
   return (
-    <section className="profile-card">
-      <h2>{done ? "Payment submitted for verification" : "Already paid?"}</h2>
+    <form
+      className="pay-card pay-panel"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (lock.current) return;
+        if (!validReference(utr.trim()))
+          return setError(
+            "Enter the 12-digit UTR or alphanumeric bank reference.",
+          );
+        lock.current = true;
+        setError("");
+        start(async () => {
+          try {
+            const res = await markCheckoutPaid(sessionId, utr, channel);
+            if (res.error) {
+              setError(res.error);
+              lock.current = false;
+              return;
+            }
+            try {
+              const snapshot = "checkout:" + sessionId;
+              const keys = unchangedCartKeys(
+                cart,
+                sessionStorage.getItem(snapshot),
+              );
+              if (keys.length) removeCartItems(keys);
+              for (const k of [key, snapshot, "upi:" + sessionId])
+                sessionStorage.removeItem(k);
+            } catch {}
+            router.refresh();
+          } catch {
+            lock.current = false;
+            setError(
+              "Check My Orders for submission status before retrying. Do not pay again.",
+            );
+          }
+        });
+      }}
+    >
+      <h2>{amount}</h2>
+      <strong className="pay-badge">
+        <Clock size={19} />
+        {correction ? "Correction requested" : "Payment not yet verified"}
+      </strong>
       <p>
-        {done
-          ? "Thank you! Our team is verifying your UPI transfer in the bank account. Once verified, your order will be confirmed and appear in My Orders."
-          : "After completing the UPI payment in your app, enter your transaction reference below so we can verify and confirm your order faster."}
+        {correction
+          ? "Please correct the reference for your original transfer. Do not pay again."
+          : "Enter the UPI reference number from your payment app."}
       </p>
-      {!done && (
-        <form
-          className="account-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setError("");
-
-            start(async () => {
-              try {
-                const res = await markCheckoutPaid(sessionId, utr);
-                if (res.error) {
-                  setError(res.error);
-                  return;
-                }
-                try {
-                  const key = "checkout:"+sessionId;
-                  const keys = unchangedCartKeys(cart,sessionStorage.getItem(key));
-                  if(keys.length) removeCartItems(keys);
-                  sessionStorage.removeItem(key);
-                } catch { /* A storage restriction must not turn a submitted payment into a retry. */ }
-                setDone(true);
-                router.refresh();
-              } catch {
-                setError("Could not submit payment confirmation. Try again.");
-              }
-            });
+      <label>
+        UPI reference / UTR
+        <input
+          autoComplete="off"
+          placeholder="e.g. 435012345678"
+          disabled={pending}
+          required
+          maxLength={35}
+          value={utr}
+          onChange={(e) => {
+            setUtr(e.target.value);
+            try {
+              sessionStorage.setItem(key, e.target.value);
+            } catch {}
           }}
+        />
+      </label>
+      <details>
+        <summary>Where can I find my UTR?</summary>
+        <p>
+          Google Pay · Transaction history → select payment → UPI transaction
+          ID.
+        </p>
+        <p>PhonePe · History → select payment → UTR.</p>
+        <p>
+          Paytm · Balance &amp; History → select payment → UPI reference number.
+        </p>
+      </details>
+      {error && <p role="alert">{error}</p>}
+      <button className="pay-primary" disabled={pending}>
+        {pending ? "Submitting…" : "Submit payment reference"}
+      </button>
+      <p className="pay-info">
+        <Info size={21} />
+        We’ll confirm your order after checking the bank credit. If debited or
+        pending, do not pay again.
+      </p>
+      {!correction && (
+        <button
+          type="button"
+          disabled={pending}
+          className="pay-link"
+          onClick={back}
         >
-          <label>
-            UPI Reference / UTR
-            <input
-              name="utr"
-              value={utr}
-              onChange={(e) => setUtr(e.target.value)}
-              required pattern="[A-Za-z0-9\-]{8,100}" maxLength={100}
-              placeholder="e.g. 435012345678"
-              disabled={pending}
-            />
-          </label>
-          <button type="submit" className="home-button home-primary" disabled={pending}>
-            {pending ? "Submitting…" : "I have completed payment"}
-          </button>
-          {error && (
-            <p className="site-dialog-error" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
+          Back to payment
+        </button>
       )}
-    </section>
+    </form>
   );
 }

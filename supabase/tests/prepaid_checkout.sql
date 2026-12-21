@@ -66,7 +66,9 @@ begin
  if exists(select from public.taazivo_orders) then raise exception 'Unpaid order created'; end if;
  -- Exercise the currently deployed API and roll back its test order.
  begin
-   perform public.taazivo_mark_checkout_paid(order_id,'');
+   begin perform public.taazivo_mark_checkout_paid(order_id,'');
+   raise exception 'Missing UTR accepted'; exception when invalid_parameter_value then null; end;
+   perform public.taazivo_mark_checkout_paid(order_id,'LEGACY123456');
    assert public.taazivo_checkout_session_view(order_id)->>'status'='paid_claimed';
    assert not exists(select from public.taazivo_orders);
    assert not has_function_privilege(current_user,'public.taazivo_post_verified_checkout(uuid,integer,text,boolean)','execute');
@@ -82,7 +84,23 @@ begin
  exception when sqlstate 'ZX001' then null; end;
  begin perform public.taazivo_submit_checkout_reference(order_id,'');
  raise exception 'Empty claim accepted'; exception when invalid_parameter_value then null; end;
- perform public.taazivo_submit_checkout_reference(order_id,'TESTUTR12345');
+ perform set_config('taazivo_test.buyer',auth.uid()::text,true);
+ begin perform public.taazivo_claim_upi(order_id,'12345678','gpay');
+ raise exception 'Invalid numeric UTR accepted'; exception when invalid_parameter_value then null; end;
+ perform public.taazivo_claim_upi(order_id,'TESTUTR12345','gpay');
+ assert exists(select from public.taazivo_my_checkouts() where id=order_id and state='Pending verification');
+ assert not exists(select from public.taazivo_checkout_register());
+ begin perform public.taazivo_decide_claim(order_id,'rejected','Buyer');
+ raise exception 'Buyer changed claim';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000003',true);
+ assert public.taazivo_checkout_session_view(order_id) is null;
+ assert not exists(select from public.taazivo_my_checkouts());
+ unsupported:=public.taazivo_save_address(null,payload,false);
+ second_quote:=public.taazivo_checkout_quote(unsupported,lines);
+ unsupported:=public.taazivo_start_checkout_session(unsupported,lines,'Morning',gen_random_uuid(),second_quote);
+ begin perform public.taazivo_claim_upi(unsupported,'testutr12345','paytm');
+ raise exception 'Duplicate claim from another customer allowed'; exception when invalid_parameter_value then null;end;
+ perform set_config('request.jwt.claim.sub',current_setting('taazivo_test.buyer'),true);
  perform public.taazivo_submit_checkout_reference(order_id,'testutr12345');
  begin perform public.taazivo_submit_checkout_reference(order_id,'CHANGED12345');
  raise exception 'Claim overwritten'; exception when invalid_parameter_value then null; end;
@@ -105,6 +123,17 @@ begin
   perform public.taazivo_review_credit(target,4499,'TESTUTR12345',false,clock_timestamp(),'',false);
   raise exception 'Wrong amount verified';
  exception when invalid_parameter_value then null; end;
+ begin perform public.taazivo_review_credit(target,4500,'WRONG123456',false,clock_timestamp(),'',false);
+ raise exception 'Unmatched bank reference accepted'; exception when invalid_parameter_value then null; end;
+ begin perform public.taazivo_review_credit(target,4501,'TESTUTR12345',false,clock_timestamp(),'',false);
+ raise exception 'Overpayment verified'; exception when invalid_parameter_value then null;end;
+ perform public.taazivo_decide_claim(target,'rejected','Cannot match');
+ begin perform public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
+ raise exception 'Rejected payment approved'; exception when invalid_parameter_value then null; end;
+ perform public.taazivo_decide_claim(target,'correction','Check the receipt');
+ perform set_config('request.jwt.claim.sub',current_setting('taazivo_test.buyer'),true);
+ perform public.taazivo_submit_checkout_reference(target,'TESTUTR12345');
+ perform set_config('request.jwt.claim.sub','50400000-0000-4000-8000-000000000001',true);
  perform public.taazivo_review_credit(target,null,null,false,null,'Cannot match yet',true);
  assert exists(select from public.taazivo_review_flags() where session_id=target);
  begin perform public.taazivo_review_credit(target,4500,'TESTUTR12345',false,now()+interval '1 hour','',false);
@@ -112,6 +141,11 @@ begin
  placed:=public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false);
  assert public.taazivo_review_credit(target,4500,'TESTUTR12345',false,clock_timestamp(),'',false)=placed;
  assert exists(select from public.taazivo_orders where id=placed and status='confirmed' and payment_status='collected');
+ assert exists(select from public.taazivo_checkout_register() where session_id=target and status='verified');
+ assert jsonb_array_length(public.taazivo_payment_history(target))>=3;
+ perform set_config('request.jwt.claims',jsonb_build_object('amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',floor(extract(epoch from now())))))::text,true);
+ perform public.taazivo_merchant_upi('{"merchant_id":"new@fixture","merchant_name":"New shop","instructions":"Check receipt","app_enabled":false,"qr_enabled":true}');
+ assert public.taazivo_checkout_session_view(target)->>'merchant_id'='taazivo@fixture';
  perform set_config('taazivo_test.order',placed::text,true);
 end $$;
 reset role;
@@ -129,6 +163,8 @@ begin
  quote:=public.taazivo_checkout_quote(address,lines);
  assert (quote->>'delivery_date')::date=(select delivery_date+1 from public.taazivo_orders where id=current_setting('taazivo_test.order')::uuid);
  saved:=public.taazivo_start_checkout_session(address,lines,'Morning',gen_random_uuid(),quote);
+ assert public.taazivo_checkout_session_view(saved)->>'merchant_id'='new@fixture';
+ assert public.taazivo_checkout_session_view(saved)->>'instructions'='Check receipt';
  begin perform public.taazivo_submit_checkout_reference(saved,'testutr12345');
  raise exception 'Duplicate claim allowed'; exception when invalid_parameter_value then null; end;
  perform set_config('taazivo_test.late_order',saved::text,true);

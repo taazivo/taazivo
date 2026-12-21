@@ -75,13 +75,14 @@ export async function readCatalogOverview(auth: AuthClient, role: AdminRole,modu
 }
 
 export type PaymentClaim = {
+  channel?:string;order_number?:string;bank_reference?:string;
   session_id:string;customer_name:string;customer_phone:string;delivery_date:string;total_paise:number;
   expires_at:string;status:string;customer_utr:string;created_at:string;claimed_paid_at:string|null;
 };
-export async function readPaymentQueue(auth: AuthClient) {
+export async function readPaymentQueue(auth: AuthClient, history=false) {
   const rows:PaymentClaim[]=[];
   for(let offset=0;;offset+=500){
-    const {data,error}=await auth.rpc("taazivo_pending_checkouts").range(offset,offset+499);
+    const {data,error}=await auth.rpc(history?"taazivo_checkout_register":"taazivo_pending_checkouts").range(offset,offset+499);
     if(error||!Array.isArray(data))return {data:null,error:error??new Error("Payment queue unavailable")};
     rows.push(...data as PaymentClaim[]);
     if(data.length<500)return {data:rows,error:null};
