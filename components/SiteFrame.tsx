@@ -29,6 +29,7 @@ export function useSiteActions() {
 }
 
 export function SiteFrame({ children }: { children: ReactNode }) {
+  const checkout = /^\/checkout(?:\/|$)/.test(usePathname() ?? "");
   const [panel, setPanel] = useState<Panel | null>(null);
   const [accountNotice, setAccountNotice] = useState<AccountNotice | null>(null);
   const close = () => { setPanel(null); setAccountNotice(null); };
@@ -46,9 +47,8 @@ export function SiteFrame({ children }: { children: ReactNode }) {
     <div className="site-frame">
       <a className="site-skip" href="#site-content">Skip to content</a>
       <SiteHeader />
-      <div className="site-frame-content" id="site-content" tabIndex={-1}>{children}<CmsSections /></div>
-      <SiteFooter />
-      <MobileDock />
+      <div className="site-frame-content" id="site-content" tabIndex={-1}>{children}{!checkout && <CmsSections />}</div>
+      {!checkout && <><SiteFooter /><MobileDock /></>}
       {panel && <div className="taazivo-home site-dialog-layer">
         {panel === "location" && <StorefrontLocation onClose={close} />}
         {panel === "search" && <StorefrontSearch onClose={close} />}

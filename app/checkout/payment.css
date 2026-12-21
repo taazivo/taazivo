@@ -1,0 +1,356 @@
+.pay-page,
+.pay-flow,
+.pay-progress {
+  --leaf: #115f08;
+  --line: #dbdfda;
+  color: #101614;
+  font-size: 16px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.pay-page {
+  max-width: 1020px;
+  margin: auto;
+  padding: 30px 22px 54px;
+}
+.pay-single {
+  max-width: 520px;
+  margin-inline: auto;
+}
+.pay-page h1,
+.pay-page h2,
+.pay-page h3,
+.pay-panel p,
+.pay-stack p {
+  margin: 0;
+}
+.pay-page h1,
+.pay-panel h2 {
+  font-size: clamp(28px, 6.9vw, 37px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+}
+.pay-page h1 {
+  text-align: center;
+}
+.pay-progress {
+  display: flex;
+  list-style: none;
+  max-width: 490px;
+  margin: 22px auto 30px;
+  padding: 0;
+  font-size: 14px;
+}
+.pay-progress li {
+  flex: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: #535752;
+}
+.pay-progress span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-weight: 700;
+}
+.pay-progress .reached {
+  color: var(--leaf);
+  font-weight: 700;
+}
+.pay-progress .reached span {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: white;
+}
+.pay-progress li + li:before {
+  content: "";
+  position: absolute;
+  height: 1.5px;
+  background: #aaa;
+  right: calc(50% + 17px);
+  width: calc(100% - 34px);
+  top: 12px;
+}
+.pay-progress li.reached:before {
+  background: var(--leaf);
+}
+.pay-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 32px;
+}
+.pay-stack,
+.pay-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pay-card {
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 13px 16px;
+}
+.pay-card summary,
+.pay-delivery,
+.pay-option label,
+label.pay-option,
+.pay-info,
+.pay-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pay-card summary,
+.pay-option,
+.pay-flow button,
+.pay-option label {
+  cursor: pointer;
+}
+.pay-card summary::-webkit-details-marker {
+  display: none;
+}
+.pay-card summary span,
+.pay-delivery details {
+  flex: 1;
+  min-width: 0;
+}
+.pay-card summary svg,
+.pay-option input {
+  flex-shrink: 0;
+  color: var(--leaf);
+}
+.pay-card b {
+  font-size: 17px;
+  display: block;
+}
+.pay-stack details,
+.pay-option {
+  font-size: 14px;
+}
+.pay-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+.pay-row:first-child {
+  margin-top: 0;
+}
+.pay-totals strong {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+  font-size: 18px;
+}
+.pay-stack h2,
+.pay-panel h3 {
+  font-weight: 750;
+  font-size: 22px;
+  letter-spacing: -0.025em;
+}
+.pay-option[data-active="true"] {
+  background: #f5f9ef;
+  border-color: #85b778;
+}
+.pay-option input {
+  accent-color: var(--leaf);
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.pay-apps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+.pay-apps button {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 44px;
+  gap: 4px;
+  padding: 4px;
+}
+.pay-apps img {
+  border-radius: 6px;
+}
+.pay-apps button[aria-pressed="true"] {
+  border-color: var(--leaf);
+  box-shadow: inset 0 0 0 1px var(--leaf);
+  color: var(--leaf);
+}
+.pay-page a,
+.pay-link,
+.pay-panel summary {
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+.pay-link {
+  background: none;
+  border: 0;
+  padding: 7px 0;
+  min-height: 40px;
+}
+.pay-page .pay-primary,
+.pay-flow .pay-primary,
+.pay-flow .pay-save {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  border: 1px solid var(--leaf);
+  border-radius: 13px;
+  background: var(--leaf);
+  color: white;
+  text-decoration: none;
+  font-size: 19px;
+  font-weight: 750;
+  padding: 10px 12px;
+}
+.pay-stack > .pay-primary {
+  margin-top: 12px;
+}
+.pay-page small,
+.pay-flow small {
+  text-align: center;
+  font-size: 14px;
+  color: #454c43;
+  display: block;
+}
+.pay-flow > small {
+  margin-top: 18px;
+}
+.pay-panel {
+  padding: 22px;
+  gap: 18px;
+}
+.pay-panel h3 {
+  margin-top: 4px;
+}
+.pay-panel h3 + p {
+  color: #626760;
+  font-size: 14px;
+}
+.pay-qr {
+  width: min(100%, 270px);
+  height: auto;
+  align-self: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pay-flow .pay-save {
+  background: white;
+  color: var(--leaf);
+  font-size: 16px;
+  align-self: center;
+  min-height: 40px;
+  padding: 6px 34px;
+}
+.pay-panel p b {
+  display: inline;
+}
+.pay-panel label {
+  font-weight: 700;
+}
+.pay-panel input {
+  display: block;
+  margin-top: 7px;
+  border: 1px solid #a5aba4;
+  padding: 12px;
+  width: 100%;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 400;
+  background: white;
+}
+.pay-panel summary {
+  font-size: 15px;
+}
+.pay-panel details p {
+  font-size: 14px;
+  margin-top: 10px;
+}
+.pay-info {
+  background: #faf8ef;
+  border: 1px solid #ede6d0;
+  padding: 14px;
+  border-radius: 12px;
+  align-items: flex-start;
+}
+.pay-info svg {
+  flex: none;
+}
+.pay-badge {
+  align-self: flex-start;
+  background: #ffefd4;
+  color: #824500;
+  border-radius: 24px;
+  font-size: 15px;
+  padding: 7px 13px;
+  gap: 7px;
+}
+.pay-panel [role="alert"] {
+  color: #9d2617;
+}
+.pay-panel button:disabled {
+  opacity: 0.65;
+}
+@media (max-width: 760px) {
+  .pay-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .pay-page {
+    max-width: 520px;
+    padding: 15px 14px 38px;
+  }
+  .pay-page h1 {
+    text-align: left;
+    margin-left: 5px;
+  }
+  .pay-progress {
+    margin: 19px auto 21px;
+  }
+  .pay-panel {
+    padding: 17px;
+    gap: 15px;
+  }
+  .pay-stack {
+    gap: 8px;
+  }
+  .pay-stack .pay-card {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 399px) {
+  .pay-apps button {
+    flex-direction: column;
+    font-size: 12px;
+  }
+}
+.pay-page :is(h1, h2, h3) {
+  font-family: var(--font-dm-sans), sans-serif;
+}
+.pay-panel h2 {
+  font-size: 34px;
+}
+.pay-panel h3 {
+  font-size: 22px;
+}

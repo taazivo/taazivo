@@ -60,6 +60,7 @@ begin
   raise exception 'Tampered quote accepted';
  exception when serialization_failure then null; end;
  session_id:=public.taazivo_start_checkout_session(addr,lines,'Early',gen_random_uuid(),quote);
+ perform public.taazivo_submit_checkout_reference(session_id,'TESTPAY1234');
  perform set_config('test.uid',owner_id::text,true);
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  placed:=public.taazivo_review_credit(session_id,11500,'TESTPAY1234',false,clock_timestamp(),'',false);

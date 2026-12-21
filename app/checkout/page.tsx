@@ -1,3 +1,4 @@
+import { CheckoutProgress } from "./CheckoutProgress";
 import { ArrowLeft } from "lucide-react";
 import { NavigationLink } from "@/components/NavigationLink";
 import { ProfileSignIn } from "@/app/account/ProfileForms";
@@ -20,7 +21,7 @@ export default async function CheckoutPage({ searchParams }:{ searchParams:Promi
     <div className="checkout-content">
       <NavigationLink href="/cart" className="checkout-back"><ArrowLeft/>Back to your basket</NavigationLink>
       <h1>Checkout</h1>
-      <p>Complete your order by reviewing your address and order details.</p>
+      <CheckoutProgress step={1} />
       {!customer ? <section className="profile-card"><p>Sign in to select a delivery address and place an order.</p><ProfileSignIn/></section> :
         result?.error ? <p role="alert">Delivery addresses could not be loaded.</p> :
         <Checkout key={selected?.id} returning={!!requested && requested===selected?.id} addresses={addresses} initialAddressId={selected?.id ?? ""}/>}

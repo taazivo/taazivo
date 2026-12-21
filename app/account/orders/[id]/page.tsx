@@ -47,7 +47,7 @@ export default async function CustomerOrderPage({params,searchParams}:{params:Pr
           <div><dt>Delivery</dt><dd>₹{money(order.delivery_fee_paise/100)}</dd></div>
           {order.discount_paise>0&&<div><dt>Order adjustments</dt><dd>−₹{money(order.discount_paise/100)}</dd></div>}
           <div><dt>Total</dt><dd>₹{money(order.total_paise/100)}</dd></div></dl>
-        <p>{prepaid || order.settled_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status}</p>
+        <p>{prepaid || order.settled_method === "upi" ? "UPI" : "Cash on Delivery"} · {order.payment_status==="collected" && prepaid ? "Verified" : order.payment_status}</p>
         {refund.error&&<p>Refund status unavailable. Please contact support.</p>}
         {refund.data?.outstanding>0&&<p>Refund pending · ₹{money(refund.data.outstanding/100)}</p>}
         {refund.data?.issued>0&&<p>Refund issued · ₹{money(refund.data.issued/100)}</p>}

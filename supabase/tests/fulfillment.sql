@@ -33,6 +33,7 @@ begin
  addr:=public.taazivo_save_address(null,'{"full_name":"Test Buyer","phone":"9876543210","house":"5","locality":"Bhankrota","city":"Jaipur","state":"Rajasthan","pin":"302026","kind":"Home"}'::jsonb||jsonb_build_object('locality_id',public.taazivo_check_delivery('302026')#>>'{areas,0,id}'),false);
  quote:=public.taazivo_checkout_quote(addr,lines);
  order_id:=public.taazivo_start_checkout_session(addr,lines,'Standard delivery','50500000-0000-4000-8000-000000000021',quote);
+ perform public.taazivo_submit_checkout_reference(order_id,'FULFILL-UTR-6000');
  perform set_config('request.jwt.claim.sub','50500000-0000-4000-8000-000000000001',true);
  assert public.taazivo_customer_directory()->>'total'='0', 'Unpaid checkout counted';
  order_id:=public.taazivo_review_credit(order_id,(quote->>'total_paise')::integer,'FULFILL-UTR-6000',false,clock_timestamp(),'',false);
