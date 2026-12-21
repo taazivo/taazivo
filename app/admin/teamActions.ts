@@ -2,6 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { storefrontOrigin } from "@/lib/storefrontAuth";
+import { inviteConfigError, teamInviteError } from "@/lib/authFeedback";
 import { revalidatePath } from "next/cache";
 import { readAdminAccess } from "@/lib/adminData";
 import { isCmsId } from "@/lib/cmsModel";
@@ -23,9 +24,11 @@ export async function saveTeamMember(_: TeamResult, form: FormData): Promise<Tea
   const modules=form.getAll("modules").map(String);
   if(modules.some(m=>!Object.hasOwn(operationalModules,m)||(role==="delivery_agent"?!["packing","procurement","release"].includes(m):m==="release"))||(modules.length&&role==="website_manager"))return {error:"Choose valid operational permissions."};
   if (form.has("invite")) {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) return { error: "Employee invitations are unavailable until the server’s email and Auth settings are configured." };
+    const url = process.env.SUPABASE_URL?.trim();
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (!url || !key || key.startsWith("sb_publishable_") || key === process.env.SUPABASE_ANON_KEY?.trim()) {
+      return { error: inviteConfigError };
+    }
     const zones = form.getAll("zones").map(String);
     if (zones.length > 100 || !zones.every(isCmsId)) return { error: "Choose valid delivery areas." };
     const { data: owner } = await viewer.auth.auth.getUser();
@@ -35,8 +38,8 @@ export async function saveTeamMember(_: TeamResult, form: FormData): Promise<Tea
       redirectTo: new URL("/auth/callback?flow=invite", storefrontOrigin()).href, data: { display_name },
     });
     if (invite.error || !invite.data.user) {
-      console.error("Team invitation failed", { code: invite.error?.code });
-      return { error: "The invitation could not be sent. Check the email address and the Auth email provider." };
+      console.error("Team invitation failed", { code: invite.error?.code, status: invite.error?.status });
+      return { error: teamInviteError(invite.error ?? {}) };
     }
     const staged = await admin.rpc("taazivo_stage_team_invite", { p_owner: owner.user.id, p_user: invite.data.user.id,
       p_entry: { email, display_name, employee_code, phone, role, modules, zones } });

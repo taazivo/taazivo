@@ -2,7 +2,7 @@
 
 import { useConfirmedSubmit } from "@/app/admin/AdminConfirm";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { adminRoles, operationalModules } from "@/lib/adminPermissions";
 import type { TeamMember } from "@/lib/adminTeam";
 import { saveTeamMember } from "./teamActions";
@@ -20,13 +20,26 @@ export function TeamForm({
   const [extra,setExtra]=useState(modules);
   const baseRole=role==="store"?"order_manager":role==="field"?"delivery_agent":role;
   const [state, action, pending] = useActionState(saveTeamMember, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.success && !member) {
+      formRef.current?.reset();
+      setRole("");
+      setExtra([]);
+    }
+  }, [state, member]);
   const confirmSubmit = useConfirmedSubmit(action, { title: "Suspend access to staff tools?", action: "Suspend", destructive: true });
   return (
     <form
+      ref={formRef}
       className="ops-split"
       action={action}
       onSubmit={event => {
-        if (new FormData(event.currentTarget).get("status") === "suspended") return confirmSubmit(event);
+        // A resolved React form action resets uncontrolled inputs even on a returned error.
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        if (data.get("status") === "suspended") return confirmSubmit(event);
+        startTransition(() => action(data));
       }}
     >
       <section className="admin-card catalog-admin-form">
@@ -101,6 +114,7 @@ export function TeamForm({
               <input name="invite" type="checkbox" defaultChecked />
               Send an account invitation
             </label>
+            <p>For an existing verified Taazivo account, uncheck this box and review the role before saving.</p>
             {zones.length > 0 && (
               <fieldset>
                 <legend>Assigned delivery areas for invitation</legend>

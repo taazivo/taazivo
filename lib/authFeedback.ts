@@ -12,3 +12,17 @@ export function emailFeedback(error: AuthFailure) {
     return { error: "Please wait before trying again.", retryAfter: seconds ? Math.max(1, Number(seconds)) : 60 };
   }
 }
+
+export const inviteConfigError = "Invitation unavailable. Check the Supabase server key (SUPABASE_SERVICE_ROLE_KEY) and project URL. No staff access was saved.";
+
+export function teamInviteError({ code, status }: AuthFailure) {
+  if (code === "email_exists" || code === "user_already_exists") {
+    return "This email already has an account. If the employee has verified it, uncheck “Send an account invitation”, review the role and save again.";
+  }
+  if (code === "email_address_invalid") return "Check the employee’s email address and try again.";
+  if (code === "email_address_not_authorized") return "Supabase cannot send invites to this address. Check custom SMTP settings in Supabase Auth.";
+  if (code === "over_email_send_rate_limit") return "The email limit has been reached. Wait for the sending limit to reset before inviting again.";
+  if (status === 429 || code === "over_request_rate_limit") return "Too many requests. Please wait before sending another invitation.";
+  if (status === 401 || status === 403 || code === "not_admin") return inviteConfigError;
+  return "Staff access was not saved. Check the Supabase Auth logs and confirm whether the employee received an invitation before retrying.";
+}
